@@ -86,6 +86,18 @@ Most hosts take the same block:
 
 Restart the host after you change its configuration. Requires **Node.js 20 or later**.
 
+### Try session memory
+
+In a new test conversation, ask your host to call these LatentContext tools in order. `session_start` starts a fresh session and archives the previous one.
+
+```text
+session_start {}
+memory_store { "memory_type": "event", "content": "The release checklist requires a clean Linux install, a passing smoke test, and a checksum for every published installer." }
+memory_retrieve { "query": "release checklist checksum", "token_budget": 500 }
+```
+
+The retrieval should include the release checklist you just stored. See [Memory](#memory) for the other memory tools.
+
 ## Code intelligence
 
 ### `code_explore`
@@ -411,7 +423,7 @@ npm run build
 | `npm run test:smoke` | Pack, install, and exercise the packaged server. |
 | `npm run check` | `typecheck` + `test`. |
 | `npm run audit:production` | Audit production dependencies. |
-| `npm run benchmark:retrieval` | Benchmark memory retrieval. |
+| `npm run benchmark:retrieval` | Benchmark memory retrieval. See the [workload and measured results](benchmarks/README.md). |
 
 To run a local build from a host, point it at the entry point:
 
