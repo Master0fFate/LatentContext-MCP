@@ -175,7 +175,8 @@ test("packed build resolves the default embedding runtime offline and completes 
     const transport = new StdioClientTransport({
         command: bin,
         cwd: installProject,
-        env: { LATENTCONTEXT_DATA_DIR: dataDir },
+        // Leave the cosmetic helper off so Windows can release the install folder after exit.
+        env: { LATENTCONTEXT_DATA_DIR: dataDir, LATENTCONTEXT_HIDE_CONSOLE: "0" },
         stderr: "pipe",
     });
     const protocolErrors: Error[] = [];
