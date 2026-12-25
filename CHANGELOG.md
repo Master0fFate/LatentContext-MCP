@@ -4,6 +4,15 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [4.0.0] - Unreleased
+
+- Require Node.js 22.13 or later for built-in SQLite. Existing v3 databases open in place and use WAL with full synchronization.
+- Batch retrieval access logs into one transaction and reuse prepared statements.
+- Filter session summaries in SQL, cache terms, and use exact rare-term probes for duplicate detection.
+- Add optional hybrid ranking to `memory_retrieve` and accelerate top-K vector search.
+- Refresh locked dependencies to resolve nine npm audit advisories.
+- Add reproducible scale and local embedding benchmarks, plus deterministic regression tests.
+
 ## [3.0.0] - 2026-10-15
 
 LatentContext 3.0 brings session memory, code intelligence, and code review
@@ -150,6 +159,7 @@ release. Tool names and schemas from 2.x are unchanged.
 
 - Storage isolation and stdio hardening.
 
+[4.0.0]: https://github.com/Master0fFate/LatentContext-MCP/compare/v3.0.0...HEAD
 [3.0.0]: https://github.com/Master0fFate/LatentContext-MCP/compare/v2.2.0...v3.0.0
 [2.2.0]: https://github.com/Master0fFate/LatentContext-MCP/compare/v2.1.1...v2.2.0
 [2.1.1]: https://github.com/Master0fFate/LatentContext-MCP/compare/v2.1.0...v2.1.1

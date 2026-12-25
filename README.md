@@ -84,7 +84,13 @@ Most hosts take the same block:
 > [!TIP]
 > For faster starts, install globally with `npm install -g latentcontext-mcp` and use `"command": "latentcontext-mcp"`.
 
-Restart the host after you change its configuration. Requires **Node.js 20 or later**.
+Restart the host after you change its configuration. Version 4 requires **Node.js 22.13 or later**.
+
+### Upgrading from v3
+
+Stop all hosts using the project and back up the entire `.latentcontext/` directory (or your configured data directory). Start v4 with the same storage settings. It opens the existing SQLite file, creates session and confidence indexes, and enables write-ahead logging. The first startup can take longer on large databases. Existing session archival rules still apply.
+
+Keep the data directory on local storage with write access for SQLite's `-wal` and `-shm` files. Stop the server before copying a backup. To roll back, restore the pre-upgrade backup before opening v3. Use a separate data directory for each independently running MCP server.
 
 ## Code intelligence
 
@@ -252,6 +258,14 @@ A lens is a Markdown prompt that sets what the review looks for. Four ship with 
 | `memory_forget` | Deprecate, correct, or remove a memory. | destructive, idempotent |
 | `memory_status` | Report current storage and session statistics. | read-only |
 
+By default `memory_retrieve` ranks active-session notes by query term coverage. For paraphrases, use `"mode": "hybrid"` to blend that score with local embedding similarity. For example, a search for “car maintenance” can find a note about a mechanic repairing an automobile.
+
+```json
+{ "query": "car maintenance", "mode": "hybrid", "token_budget": 500, "filters": { "min_confidence": 0.8 } }
+```
+
+Hybrid mode uses `ranking.semanticWeight` (default 0.4). The first model load can download weights. A disabled or unavailable model falls back to lexical retrieval. Notes stored without embeddings only contribute lexical matches. Use the same model for storage and retrieval.
+
 Stored notes need at least 10 words; 25 or more are recommended. Working memory is isolated by session ID, and it is archived when a session changes or the server shuts down.
 
 `session_start`, `memory_store`, `memory_retrieve`, `memory_status`, `code_explore`, `review_start`, `review_chunk`, and `review_status` return `structuredContent` that matches a published `outputSchema`.
@@ -412,6 +426,10 @@ npm run build
 | `npm run check` | `typecheck` + `test`. |
 | `npm run audit:production` | Audit production dependencies. |
 | `npm run benchmark:retrieval` | Benchmark memory retrieval. |
+| `npm run benchmark:scale` | Measure dense notes, filtered retrieval, writes, and vector search. |
+| `npm run benchmark:model` | Measure warm MiniLM storage and retrieval. Append `-- --hybrid` to test semantic ranking. |
+
+See the [v3 and v4 benchmark results](benchmarks/README.md) for workloads, timings and reproduction steps.
 
 To run a local build from a host, point it at the entry point:
 
@@ -426,7 +444,7 @@ To run a local build from a host, point it at the entry point:
 }
 ```
 
-CI runs on Linux, macOS, and Windows with Node.js 20, 22, and 24.
+CI runs on Linux, macOS, and Windows with Node.js 22 and 24.
 
 > [!NOTE]
 > If `npm install` fails while `onnxruntime-node` downloads optional CUDA binaries (Linux x64 only), set `ONNXRUNTIME_NODE_INSTALL_CUDA=skip`. The server does not use them.

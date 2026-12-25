@@ -202,3 +202,102 @@ test("session transitions archive durable Tier 0 and lifecycle failures remain r
         restoreStorage(dataDir);
     }
 });
+
+test("WAL reopens a legacy SQLite file and a failed nested write leaves no partial rows", async () => {
+    const dir = useTemporaryStorage();
+    try {
+        const { DatabaseSync } = await import("node:sqlite");
+        const legacy = new DatabaseSync(join(dir, "memory.db"));
+        legacy.exec(`CREATE TABLE summaries (id TEXT PRIMARY KEY, tier INTEGER, content TEXT, token_count INTEGER,
+            created_at TEXT, updated_at TEXT, session_id TEXT, source_ids TEXT, metadata TEXT);
+            INSERT INTO summaries VALUES ('legacy',1,'note',1,'2026-01-01T00:00:00.000Z','','old','[]','bad-json');`);
+        legacy.close();
+        const db = await initDatabase();
+        assert.equal(db.prepare("PRAGMA journal_mode").get()?.journal_mode, "wal");
+        const { withDatabaseTransaction, getSummaryById, deleteSummary } = await import("../src/database.js");
+        assert.throws(() => withDatabaseTransaction(() => {
+            withDatabaseTransaction(() => deleteSummary("legacy"));
+            throw new Error("abort");
+        }), /abort/);
+        closeDatabase();
+        await initDatabase();
+        assert.equal(getSummaryById("legacy")?.content, "note");
+        const rows = getSummariesByTierAndSession(1, "old", {
+            after: "2026-01-01T01:00:00+01:00", before: "2026-01-01T00:00:00Z",
+            sourceTypes: ["summary"], minConfidence: 1,
+        });
+        assert.equal(rows.length, 1);
+        assert.equal(getSummariesByTierAndSession(1, "old", { sourceTypes: ["fact"] }).length, 0);
+    } finally {
+        restoreStorage(dir);
+    }
+});
+
+test("hybrid fallback, corrections and vector selection stay session-scoped", async () => {
+    const dir = useTemporaryStorage();
+    try {
+        const { assembleContext } = await import("../src/context-assembler.js");
+        const { getSessionEmbeddings, getAccessFrequency } = await import("../src/database.js");
+        await initDatabase();
+        await startSession();
+        await storeMemory("old private note", "summary");
+        const { sessionId } = await startSession();
+        const current = await storeMemory("first scoped note", "summary");
+        const other = await storeMemory("second separate topic", "summary");
+        const hybrid = () => assembleContext("first", 500, undefined, "hybrid");
+        const original = await hybrid();
+        assert.equal(original.text, (await assembleContext("first", 500)).text);
+        assert.equal(getAccessFrequency(current.memoryId), 2);
+        assert.ok(!original.text.includes("private"));
+        const ids = [...getSessionEmbeddings(sessionId, 384)].map(row => row.source_id);
+        assert.deepEqual(ids.sort(), [current.memoryId, other.memoryId].sort());
+        await forgetMemory(current.memoryId, "correct", "corrected destination");
+        await forgetMemory(other.memoryId, "correct", "first revised topic");
+        const revised = await hybrid();
+        assert.ok(revised.text.indexOf("first revised") < revised.text.indexOf("corrected"));
+        await forgetMemory(other.memoryId, "delete");
+        assert.equal((await hybrid()).candidatesConsidered, 1);
+    } finally {
+        endCurrentSession();
+        restoreStorage(dir);
+    }
+});
+
+test("bounded vector search matches the full stable sort for ties and mismatched dimensions", async () => {
+    const dir = useTemporaryStorage();
+    try {
+        await initDatabase();
+        for (let i = 0; i < 140; i++) {
+            addVectorDirect(i % 7 ? [i % 5, i % 3] : [1], "note", String(i), "summary");
+        }
+        for (const query of [[0, 0], [1, -2]]) {
+            const all = searchVectorsByEmbedding(query, 140);
+            assert.deepEqual(searchVectorsByEmbedding(query, 20), all.slice(0, 20));
+        }
+    } finally {
+        restoreStorage(dir);
+    }
+});
+
+test("accesses for a retrieval commit together or roll back together", async () => {
+    const dir = useTemporaryStorage();
+    try {
+        const { assembleContext } = await import("../src/context-assembler.js");
+        const db = await initDatabase();
+        await startSession();
+        await storeMemory("apples oranges pears", "summary");
+        await storeMemory("coffee tea water", "summary");
+        db.exec(`CREATE TEMP TRIGGER fail_second BEFORE INSERT ON access_log
+            WHEN (SELECT count(*) FROM access_log) = 1
+            BEGIN SELECT RAISE(ABORT, 'second write failed'); END;`);
+        await assert.rejects(assembleContext("apples", 500), /second write failed/);
+        const count = db.prepare("SELECT count(*) AS n FROM access_log");
+        assert.equal(count.get()?.n, 0);
+        db.exec("DROP TRIGGER fail_second");
+        await assembleContext("apples", 500);
+        assert.equal(count.get()?.n, 2);
+    } finally {
+        endCurrentSession();
+        restoreStorage(dir);
+    }
+});
