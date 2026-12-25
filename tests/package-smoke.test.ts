@@ -37,7 +37,6 @@ function runNpm(args: string[], cwd: string, encoding?: "utf8"): string | Buffer
         shell: process.platform === "win32",
         env: {
             ...process.env,
-            // npm publish --dry-run propagates this flag to prepublishOnly.
             // The nested npm pack must produce a real tarball for this test.
             npm_config_dry_run: "false",
             // onnxruntime-node's postinstall may try to download optional

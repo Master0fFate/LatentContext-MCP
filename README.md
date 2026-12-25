@@ -5,9 +5,9 @@
 **Session memory, a knowledge graph, a live code index, and stateful code review for any MCP host.**
 
 [![CI](https://github.com/Master0fFate/LatentContext-MCP/actions/workflows/ci.yml/badge.svg)](https://github.com/Master0fFate/LatentContext-MCP/actions/workflows/ci.yml)
-[![npm](https://img.shields.io/npm/v/latentcontext-mcp?color=cb3837&logo=npm)](https://www.npmjs.com/package/latentcontext-mcp)
-[![node](https://img.shields.io/node/v/latentcontext-mcp?color=339933&logo=node.js&logoColor=white)](https://nodejs.org)
-[![license](https://img.shields.io/npm/l/latentcontext-mcp?color=blue)](LICENSE)
+[![GitHub release](https://img.shields.io/github/v/release/Master0fFate/LatentContext-MCP)](https://github.com/Master0fFate/LatentContext-MCP/releases/latest)
+[![Node.js](https://img.shields.io/badge/Node.js-22.13%2B-339933)](https://nodejs.org)
+[![license](https://img.shields.io/github/license/Master0fFate/LatentContext-MCP)](LICENSE)
 ![platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-informational)
 
 [Quick start](#quick-start) ·
@@ -31,7 +31,7 @@ LatentContext is a local [Model Context Protocol](https://modelcontextprotocol.i
 Everything runs in-process over stdio. No database server, no native build step, no API keys, and no child processes per tool call.
 
 > [!IMPORTANT]
-> **New in 3.0:** LatentContext now covers memory, code intelligence, and code review in one server. `code_explore` indexes 19 languages with tree-sitter. Four `review_*` tools run plan-driven reviews with syntax and security checks. Project state in `.latentcontext/` keeps itself out of git. See the [changelog](CHANGELOG.md).
+> **Version 4** uses native SQLite, batches access logs and adds optional hybrid retrieval. [Compare the benchmarks](benchmarks/README.md) or read the [upgrade instructions](#upgrading-from-v3).
 
 ## Tools at a glance
 
@@ -64,27 +64,21 @@ Everything runs in-process over stdio. No database server, no native build step,
 
 ## Quick start
 
-```bash
-npx -y latentcontext-mcp@latest
-```
-
-Most hosts take the same block:
+1. Install [Node.js 22.13 or later](https://nodejs.org/).
+2. Open [GitHub Releases](https://github.com/Master0fFate/LatentContext-MCP/releases/latest) and download the **LatentContext ZIP** for your system. Choose `win32-x64` for Windows, `darwin-arm64` for Apple Silicon, or `linux-x64` for Linux with glibc. The automatically generated source archives omit the compiled server and dependencies.
+3. Extract the entire `LatentContext` folder somewhere permanent. The ZIP includes the runtime dependencies.
+4. Configure your MCP host with the absolute path to the extracted `dist/index.js`. For example, on Windows use `C:/Tools/LatentContext/dist/index.js`. Restart the host after saving.
 
 ```json
 {
   "mcpServers": {
     "latentcontext": {
-      "command": "npx",
-      "args": ["-y", "latentcontext-mcp@latest"]
+      "command": "node",
+      "args": ["/absolute/path/to/LatentContext/dist/index.js"]
     }
   }
 }
 ```
-
-> [!TIP]
-> For faster starts, install globally with `npm install -g latentcontext-mcp` and use `"command": "latentcontext-mcp"`.
-
-Restart the host after you change its configuration. Version 4 requires **Node.js 22.13 or later**.
 
 ### Upgrading from v3
 
@@ -289,7 +283,7 @@ Stored notes need at least 10 words; 25 or more are recommended. Working memory 
 <summary><b>Claude Code</b></summary>
 
 ```bash
-claude mcp add latentcontext --scope user -- npx -y latentcontext-mcp@latest
+claude mcp add latentcontext --scope user -- node "/absolute/path/to/LatentContext/dist/index.js"
 ```
 
 Use `--scope project` to share the configuration through `.mcp.json`.
@@ -317,8 +311,8 @@ Create `.vscode/mcp.json`:
   "servers": {
     "latentcontext": {
       "type": "stdio",
-      "command": "npx",
-      "args": ["-y", "latentcontext-mcp@latest"]
+      "command": "node",
+      "args": ["/absolute/path/to/LatentContext/dist/index.js"]
     }
   }
 }
@@ -338,8 +332,8 @@ Add to `~/.codex/config.toml`:
 
 ```toml
 [mcp_servers.latentcontext]
-command = "npx"
-args = ["-y", "latentcontext-mcp@latest"]
+command = "node"
+args = ["/absolute/path/to/LatentContext/dist/index.js"]
 ```
 </details>
 
@@ -408,6 +402,8 @@ A relative `storage.dataDir` resolves against the configuration file. The server
 Diagnostics go to `server.log` in the data directory. After the MCP handshake, records at `info` and above are also sent as `notifications/message` with logger `latentcontext`. Clients can change the threshold with `logging/setLevel`. Stdout carries only protocol frames, and nothing is written to stderr.
 
 ## Development
+
+The commands below are for contributors building from source. End users can run the downloaded ZIP directly after extraction.
 
 ```bash
 git clone https://github.com/Master0fFate/LatentContext-MCP.git
