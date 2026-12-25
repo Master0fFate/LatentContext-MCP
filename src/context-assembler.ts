@@ -216,20 +216,21 @@ function renderContext(
 function estimateContextTokens(
     sessionId: string,
     sourceCounts: Record<string, number>,
-    sourceTokenTotals: Record<ContextCandidate["source"], number>
+    sourceTokenTotals: Record<ContextCandidate["source"], number>,
+    framingTokens: (text: string) => number
 ): number {
     let total = 0;
     let sections = 0;
     for (const source of SOURCE_ORDER) {
         const count = sourceCounts[source] ?? 0;
         if (count === 0) continue;
-        if (sections > 0) total += countTokens("\n\n");
-        total += countTokens(SOURCE_HEADERS[source]);
+        if (sections > 0) total += framingTokens("\n\n");
+        total += framingTokens(SOURCE_HEADERS[source]);
         total += sourceTokenTotals[source];
-        total += (count - 1) * countTokens("\n");
+        total += (count - 1) * framingTokens("\n");
         sections++;
     }
-    return total + countTokens("\n\n") + countTokens(renderFooter(sessionId, sourceCounts));
+    return total + framingTokens("\n\n") + framingTokens(renderFooter(sessionId, sourceCounts).replace(/:\d+/g, digits => ":" + "0".repeat(digits.length - 1)));
 }
 
 /**
@@ -332,6 +333,14 @@ export async function assembleContext(
     // then verify the exact final payload before recording any access.
     // With unchanged counts, adding an item from the same source costs
     // exactly the same framing tokens. Reuse that estimate after a rejection.
+    // cl100k splits decimal runs into groups of up to three digits. Only
+    // the number of digits affects the framing cost. Verify the actual text below.
+    const costs = new Map<string, number>();
+    const framingTokens = (text: string) => {
+        let cost = costs.get(text);
+        if (cost === undefined) costs.set(text, cost = countTokens(text));
+        return cost;
+    };
     const framing = new Map<string, number>();
     for (const candidate of ranked) {
         const overhead = framing.get(candidate.source);
@@ -344,7 +353,7 @@ export async function assembleContext(
             ...sourceTokenTotals,
             [candidate.source]: sourceTokenTotals[candidate.source] + candidate.tokenCount,
         };
-        const estimate = estimateContextTokens(sessionId, nextCounts, nextTokenTotals);
+        const estimate = estimateContextTokens(sessionId, nextCounts, nextTokenTotals, framingTokens);
         if (estimate <= budget) {
             framing.clear();
             selected.push(candidate);

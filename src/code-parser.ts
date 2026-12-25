@@ -1,3 +1,4 @@
+import runtime from "@vscode/tree-sitter-wasm/wasm/tree-sitter.wasm" with { type: "file" };
 import treeSitter from "@vscode/tree-sitter-wasm";
 import type { Language, Node, Parser as TreeSitterParser, Query } from "@vscode/tree-sitter-wasm";
 import { CONTAINER_KINDS, LANGUAGES, REF_KINDS, SYMBOL_KINDS, type LanguageId, type RefKind, type SymbolKind } from "./code-languages.js";
@@ -59,7 +60,7 @@ let parser: Promise<TreeSitterParser> | null = null;
 const grammars = new Map<LanguageId, Promise<Grammar>>();
 
 function getParser(): Promise<TreeSitterParser> {
-    parser ??= treeSitter.Parser.init().then(() => new treeSitter.Parser());
+    parser ??= treeSitter.Parser.init({ locateFile: () => runtime }).then(() => new treeSitter.Parser());
     return parser;
 }
 

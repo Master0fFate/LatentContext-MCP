@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, statSync, watch, writeFileSync, type FSWatcher } from "node:fs";
 import { rename, writeFile } from "node:fs/promises";
-import { createRequire } from "node:module";
+import manifest from "../package.json" with { type: "json" };
 import { dirname, join, sep } from "node:path";
 import { deserialize, serialize } from "node:v8";
 import { languageForPath, REF_KINDS, SYMBOL_KINDS, type LanguageId, type RefKind, type SymbolKind } from "./code-languages.js";
@@ -50,7 +50,7 @@ interface CachePayload {
     files: CachedFile[];
 }
 
-const CACHE_VERSION = createRequire(import.meta.url)("../package.json").version as string;
+const CACHE_VERSION = manifest.version;
 const MAX_FILES = 200_000;
 const INLINE_PARSE_LIMIT = 48;
 const MAX_DIRTY = 4_000;

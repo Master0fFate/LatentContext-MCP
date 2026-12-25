@@ -1,36 +1,19 @@
 {
     "name": "latentcontext-mcp",
-    "version": "4.0.0",
+    "version": "4.1.0",
     "description": "LatentContext MCP Server: session-isolated memory, a knowledge graph, a live code index with call graphs, and stateful code review for MCP hosts",
     "type": "module",
-    "main": "dist/index.js",
-    "types": "dist/index.d.ts",
-    "bin": {
-        "latentcontext-mcp": "dist/index.js"
-    },
-    "files": [
-        "dist",
-        "grammars",
-        "prompts",
-        "README.md",
-        "LICENSE"
-    ],
     "scripts": {
-        "build": "tsc -p tsconfig.json && node scripts/make-bin-executable.mjs",
-        "start": "node dist/index.js",
-        "dev": "tsx src/index.ts",
+        "build": "bun build --compile --no-compile-autoload-dotenv --no-compile-autoload-bunfig --target=bun --outfile dist/latentcontext src/index.ts src/code-worker.ts",
+        "start": "bun src/index.ts",
+        "dev": "bun --watch src/index.ts",
         "typecheck": "tsc -p tsconfig.check.json",
-        "test": "node --import tsx --test tests/*.test.ts",
-        "test:smoke": "node --import tsx --test tests/package-smoke.test.ts",
-        "check": "npm run typecheck && npm test",
-        "audit:production": "npm audit --omit=dev --audit-level=moderate",
-        "benchmark:retrieval": "node --import tsx benchmarks/retrieval.bench.ts",
-        "prepack": "npm run build",
-        "benchmark:scale": "node --import tsx benchmarks/scale.bench.ts",
-        "benchmark:model": "node --import tsx benchmarks/model.bench.ts"
-    },
-    "engines": {
-        "node": ">=22.13.0"
+        "test": "bun test --timeout 45000",
+        "check": "bun run typecheck && bun run build && bun run test",
+        "benchmark:retrieval": "bun benchmarks/retrieval.bench.ts",
+        "benchmark:scale": "bun benchmarks/scale.bench.ts",
+        "benchmark:model": "bun benchmarks/model.bench.ts",
+        "benchmark:agents": "bun benchmarks/agents.bench.ts"
     },
     "repository": {
         "type": "git",
@@ -59,16 +42,18 @@
     ],
     "license": "MIT",
     "dependencies": {
-        "@huggingface/transformers": "^4.3.1",
         "@modelcontextprotocol/sdk": "^1.32.1",
         "@vscode/tree-sitter-wasm": "^0.3.1",
         "js-tiktoken": "^1.0.21",
-        "zod": "^4.6.5"
+        "zod": "^4.6.5",
+        "@huggingface/tokenizers": "0.2.0",
+        "onnxruntime-web": "1.31.0-dev.20260914-8d85527a0"
     },
     "devDependencies": {
         "@types/node": "^22.20.5",
-        "tsx": "^4.23.15",
-        "typescript": "^7.0.2"
+        "typescript": "^7.0.2",
+        "@types/bun": "1.5.0"
     },
-    "private": true
+    "private": true,
+    "packageManager": "bun@1.5.0"
 }

@@ -1,39 +1,90 @@
 name: CI
-
 on:
   push:
-    branches: [main]
+    branches: [main, v4.1-bun]
+    tags: ['v4.1.*']
   pull_request:
   workflow_dispatch:
-
 permissions:
   contents: read
-
-env:
-  # onnxruntime-node's postinstall downloads optional CUDA binaries on Linux
-  # x64. The server never uses them and the download is slow and flaky in CI.
-  ONNXRUNTIME_NODE_INSTALL_CUDA: skip
-
 jobs:
   test:
-    name: Node ${{ matrix.node }} on ${{ matrix.os }}
+    name: Standalone ${{ matrix.target }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-        node: [22, 24]
+        include:
+          - os: ubuntu-latest
+            target: linux-x64
+          - os: windows-latest
+            target: windows-x64
+          - os: macos-latest
+            target: macos-arm64
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
         with:
-          node-version: ${{ matrix.node }}
-          cache: npm
-      - run: npm ci
-      - run: npm run typecheck
-      - run: npm run build
-      - run: npm test
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - run: bun run typecheck
+      - run: bun run build
+      - name: Test the compiled MCP server
+        run: |
+          export LC_BINARY=$(bun -e 'console.log(require("node:path").resolve("dist/latentcontext"+(process.platform==="win32"?".exe":"")))')
+          bun run test
+      - if: matrix.os == 'ubuntu-latest'
+        run: bun audit
+      - if: startsWith(github.ref, 'refs/tags/')
+        name: Archive tested executable
+        run: |
+          test "v$(bun -e 'console.log(require("./package.json").version)')" = "$GITHUB_REF_NAME"
+          cp LICENSE dist/
+          cd dist
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            7z a -tzip "../latentcontext-${GITHUB_REF_NAME}-windows-x64.zip" latentcontext.exe LICENSE
+          else
+            tar -czf "../latentcontext-${GITHUB_REF_NAME}-${{ matrix.target }}.tar.gz" latentcontext LICENSE
+          fi
+      - if: startsWith(github.ref, 'refs/tags/')
+        uses: actions/upload-artifact@v6
+        with:
+          name: ${{ matrix.target }}
+          path: latentcontext-v*
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+
+  release:
+    needs: test
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v4.1.')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            releases
+            benchmarks
+      - uses: actions/download-artifact@v7
+        with:
+          merge-multiple: true
+          path: downloads
+      - name: Publish all three builds together
         env:
-          npm_config_script_shell: ${{ matrix.os == 'windows-latest' && 'C:\Program Files\Git\bin\bash.exe' || '/bin/bash' }}
-      - run: npm run audit:production
-        if: matrix.os == 'ubuntu-latest' && matrix.node == 22
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd downloads
+          test "$(ls latentcontext-v* | wc -l)" -eq 3
+          sha256sum latentcontext-v* > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --verify-tag --latest \
+            --title "LatentContext MCP ${GITHUB_REF_NAME} · Standalone" \
+            --notes-file "../releases/${GITHUB_REF_NAME}.md" \
+            latentcontext-v* SHA256SUMS ../benchmarks/agent-results.jsonl ../benchmarks/navigation.svg

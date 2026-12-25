@@ -1,4 +1,4 @@
-import { createRequire } from "node:module";
+import manifest from "../package.json" with { type: "json" };
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
@@ -12,6 +12,8 @@ import {
     archiveWorkingMemory,
     clearWorkingMemory,
 } from "./memory-manager.js";
+import { getConfig } from "./config.js";
+import { getEmbeddingError, isEmbeddingReady } from "./embeddings.js";
 import { assembleContext, type RetrievalFilters } from "./context-assembler.js";
 import { explore } from "./code-explore.js";
 import { codeIndexEnabled, getCodeIndexes, resolveCodeRoots, watchClientRoots } from "./code-workspace.js";
@@ -36,7 +38,7 @@ import { SEVERITIES } from "./review-checks.js";
 import { defaultReviewProfile, loadReviewProfiles, type ReviewProfile } from "./review-profiles.js";
 import { startSession, getSessionInfo } from "./session.js";
 
-const packageVersion = createRequire(import.meta.url)("../package.json").version as string;
+const packageVersion = manifest.version;
 
 export const SERVER_NAME = "latentcontext-mcp";
 export const SERVER_TITLE = "LatentContext";
@@ -65,7 +67,7 @@ export const SERVER_INSTRUCTIONS = [
 
 const REVIEW_INSTRUCTIONS = "For a code review, call review_start with the plan steps and apply the returned review lens, then call review_chunk for each changed chunk with your own findings; it adds syntax and security checks, caller impact, and a verdict, and tracks step status. Use review_status to resume and review_end to delete a finished review.";
 
-const CODE_INSTRUCTIONS ="Call code_explore before reading or editing source files: one call with symbol names, file names, or a plain question returns the line-numbered source of the matching symbols plus their call paths, references, callees, and impact, so treat the shown source as already read.";
+const CODE_INSTRUCTIONS = "Use code_explore for symbol navigation. Batch exact names in one query. Use mode lookup for definition locations, callers for direct call sites, or source for editing. Calls are inferred by name. Verify ambiguous matches and use text search for literals or dynamic references.";
 
 export const DEFAULT_EXPLORE_FILES = 10;
 export const DEFAULT_EXPLORE_TOKENS = 8000;
@@ -116,6 +118,7 @@ const forgetInputSchema = z.object({
 }).strict();
 
 const exploreInputSchema = z.object({
+    mode: z.enum(["lookup", "callers", "source"]).optional().describe("Locations, direct callers, or source with graph (default)."),
     query: z.string().min(1).describe("Symbol names, file names, or a question about the code."),
     root: z.string().min(1).optional().describe("Absolute project directory. Defaults to the client roots."),
     max_files: z.number().int().min(1).max(30).optional().describe(`Maximum files with source (default ${DEFAULT_EXPLORE_FILES}).`),
@@ -270,6 +273,7 @@ const statusOutputSchema = z.object({
         tier3: tierStatusSchema,
     }),
     knowledgeGraph: z.object({ entities: z.number().int(), relations: z.number().int() }),
+    embeddingStatus: z.string().optional(),
     vectorStore: z.object({ count: z.number().int() }),
     totalTokensStored: z.number().int(),
 });
@@ -524,6 +528,8 @@ export function createServer(): McpServer {
         },
         guarded("memory_status", emptyInputSchema, async () => {
             const status = getMemoryStatus();
+            const embeddingStatus = getConfig().embedding.provider === "none" ? "disabled"
+                : getEmbeddingError() ? "unavailable" : isEmbeddingReady() ? "ready" : "pending";
             const sessionInfo = getSessionInfo();
             const lines = [
                 "=== Memory Status ===",
@@ -535,6 +541,7 @@ export function createServer(): McpServer {
                 `Tier 3 (Core):     ${status.tiers.tier3.count} entries, ~${status.tiers.tier3.tokenEstimate} tokens`,
                 `Knowledge Graph:   ${status.knowledgeGraph.entities} entities, ${status.knowledgeGraph.relations} relations`,
                 `Vector Store:      ${status.vectorStore.count} vectors`,
+                `Embeddings:        ${embeddingStatus}`,
                 `Total Tokens:      ~${status.totalTokensStored}`,
             ];
             return textResult(lines.join("\n"), {
@@ -543,6 +550,7 @@ export function createServer(): McpServer {
                 tiers: status.tiers,
                 knowledgeGraph: status.knowledgeGraph,
                 vectorStore: status.vectorStore,
+                embeddingStatus,
                 totalTokensStored: status.totalTokensStored,
             });
         })
@@ -559,7 +567,7 @@ export function createServer(): McpServer {
                 outputSchema: exploreOutputSchema,
                 annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
             },
-            guarded("code_explore", exploreInputSchema, async ({ query, root, max_files: maxFiles, token_budget: tokenBudget }) => {
+            guarded("code_explore", exploreInputSchema, async ({ query, root, mode, max_files: maxFiles, token_budget: tokenBudget }) => {
                 if (query.trim().length === 0) {
                     return errorResult("Error: 'query' must be a non-empty string.");
                 }
@@ -568,6 +576,7 @@ export function createServer(): McpServer {
                     return errorResult("Error: no project root found. Pass 'root' as an absolute project path or set LATENTCONTEXT_CODE_ROOT.");
                 }
                 const result = explore(await getCodeIndexes(roots), query, {
+                    mode,
                     maxFiles: maxFiles ?? DEFAULT_EXPLORE_FILES,
                     tokenBudget: tokenBudget ?? DEFAULT_EXPLORE_TOKENS,
                 });

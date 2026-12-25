@@ -1,6 +1,22 @@
-import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import grammar0 from "@vscode/tree-sitter-wasm/wasm/tree-sitter-typescript.wasm" with { type: "file" };
+import grammar1 from "@vscode/tree-sitter-wasm/wasm/tree-sitter-tsx.wasm" with { type: "file" };
+import grammar2 from "@vscode/tree-sitter-wasm/wasm/tree-sitter-javascript.wasm" with { type: "file" };
+import grammar3 from "@vscode/tree-sitter-wasm/wasm/tree-sitter-python.wasm" with { type: "file" };
+import grammar4 from "@vscode/tree-sitter-wasm/wasm/tree-sitter-rust.wasm" with { type: "file" };
+import grammar5 from "@vscode/tree-sitter-wasm/wasm/tree-sitter-go.wasm" with { type: "file" };
+import grammar6 from "@vscode/tree-sitter-wasm/wasm/tree-sitter-java.wasm" with { type: "file" };
+import grammar7 from "@vscode/tree-sitter-wasm/wasm/tree-sitter-c-sharp.wasm" with { type: "file" };
+import grammar8 from "../grammars/tree-sitter-c.wasm" with { type: "file" };
+import grammar9 from "@vscode/tree-sitter-wasm/wasm/tree-sitter-cpp.wasm" with { type: "file" };
+import grammar10 from "@vscode/tree-sitter-wasm/wasm/tree-sitter-ruby.wasm" with { type: "file" };
+import grammar11 from "@vscode/tree-sitter-wasm/wasm/tree-sitter-php.wasm" with { type: "file" };
+import grammar12 from "@vscode/tree-sitter-wasm/wasm/tree-sitter-bash.wasm" with { type: "file" };
+import grammar13 from "@vscode/tree-sitter-wasm/wasm/tree-sitter-powershell.wasm" with { type: "file" };
+import grammar14 from "../grammars/tree-sitter-kotlin.wasm" with { type: "file" };
+import grammar15 from "../grammars/tree-sitter-scala.wasm" with { type: "file" };
+import grammar16 from "../grammars/tree-sitter-lua.wasm" with { type: "file" };
+import grammar17 from "../grammars/tree-sitter-zig.wasm" with { type: "file" };
+import grammar18 from "../grammars/tree-sitter-elixir.wasm" with { type: "file" };
 
 export const SYMBOL_KINDS = [
     "function", "method", "class", "struct", "interface", "trait", "enum", "type", "module", "impl", "macro", "constant",
@@ -11,12 +27,6 @@ export const REF_KINDS = ["type", "import", "inherit", "call"] as const;
 export type RefKind = (typeof REF_KINDS)[number];
 
 export const CONTAINER_KINDS: ReadonlySet<SymbolKind> = new Set(["class", "struct", "interface", "trait", "impl", "enum"]);
-
-const vscodeGrammars = join(dirname(createRequire(import.meta.url).resolve("@vscode/tree-sitter-wasm/package.json")), "wasm");
-const bundledGrammars = fileURLToPath(new URL("../grammars/", import.meta.url));
-
-const vscode = (name: string): string => join(vscodeGrammars, `tree-sitter-${name}.wasm`);
-const bundled = (name: string): string => join(bundledGrammars, `tree-sitter-${name}.wasm`);
 
 const JS_COMMON = `
 (function_declaration name: (identifier) @name) @def.function
@@ -298,25 +308,25 @@ const ELIXIR = `
 `;
 
 export const LANGUAGES = {
-    typescript: { grammar: vscode("typescript"), query: TS },
-    tsx: { grammar: vscode("tsx"), query: `${TS}${JSX}` },
-    javascript: { grammar: vscode("javascript"), query: JS },
-    python: { grammar: vscode("python"), query: PYTHON },
-    rust: { grammar: vscode("rust"), query: RUST },
-    go: { grammar: vscode("go"), query: GO },
-    java: { grammar: vscode("java"), query: JAVA },
-    csharp: { grammar: vscode("c-sharp"), query: CSHARP },
-    c: { grammar: bundled("c"), query: C },
-    cpp: { grammar: vscode("cpp"), query: CPP },
-    ruby: { grammar: vscode("ruby"), query: RUBY },
-    php: { grammar: vscode("php"), query: PHP },
-    bash: { grammar: vscode("bash"), query: BASH },
-    powershell: { grammar: vscode("powershell"), query: POWERSHELL },
-    kotlin: { grammar: bundled("kotlin"), query: KOTLIN },
-    scala: { grammar: bundled("scala"), query: SCALA },
-    lua: { grammar: bundled("lua"), query: LUA },
-    zig: { grammar: bundled("zig"), query: ZIG },
-    elixir: { grammar: bundled("elixir"), query: ELIXIR },
+    typescript: { grammar: grammar0, query: TS },
+    tsx: { grammar: grammar1, query: `${TS}${JSX}` },
+    javascript: { grammar: grammar2, query: JS },
+    python: { grammar: grammar3, query: PYTHON },
+    rust: { grammar: grammar4, query: RUST },
+    go: { grammar: grammar5, query: GO },
+    java: { grammar: grammar6, query: JAVA },
+    csharp: { grammar: grammar7, query: CSHARP },
+    c: { grammar: grammar8, query: C },
+    cpp: { grammar: grammar9, query: CPP },
+    ruby: { grammar: grammar10, query: RUBY },
+    php: { grammar: grammar11, query: PHP },
+    bash: { grammar: grammar12, query: BASH },
+    powershell: { grammar: grammar13, query: POWERSHELL },
+    kotlin: { grammar: grammar14, query: KOTLIN },
+    scala: { grammar: grammar15, query: SCALA },
+    lua: { grammar: grammar16, query: LUA },
+    zig: { grammar: grammar17, query: ZIG },
+    elixir: { grammar: grammar18, query: ELIXIR },
 } as const satisfies Record<string, { grammar: string; query: string }>;
 
 export type LanguageId = keyof typeof LANGUAGES;

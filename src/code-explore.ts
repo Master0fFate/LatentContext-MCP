@@ -1,9 +1,11 @@
+import { truncateToTokenBudget } from "./token-counter.js";
 import { readFileSync } from "node:fs";
 import { basename, join, posix } from "node:path";
 import { splitWords, type CodeFile, type CodeIndex, type CodeRef, type CodeSymbol } from "./code-index.js";
 import { CONTAINER_KINDS } from "./code-languages.js";
 
 export interface ExploreOptions {
+    mode?: "source" | "lookup" | "callers";
     maxFiles: number;
     tokenBudget: number;
 }
@@ -297,6 +299,35 @@ function suggestions(indexes: readonly CodeIndex[], terms: QueryTerms): string[]
     return [...found];
 }
 
+// A UTF-8 byte is an upper bound of one cl100k token. Most compact
+// responses need neither a tokenizer initialization nor a file read.
+function bounded(text: string, budget: number): string {
+    if (Buffer.byteLength(text) <= budget) return text;
+    const clipped = truncateToTokenBudget(text, budget);
+    if (clipped.text === text) return text;
+    return truncateToTokenBudget(text, budget - 10).text + "\n… truncated";
+}
+
+function exactMatches(indexes: readonly CodeIndex[], query: string): CodeSymbol[] | undefined {
+    const names = query.trim().split(/[\s,]+/);
+    const matches = new Set<CodeSymbol>();
+    for (const token of names) {
+        const parts = token.split(/\.|::|#|->/);
+        const name = parts.pop()!;
+        const owner = parts.at(-1);
+        let found = false;
+        for (const index of indexes) {
+            for (const symbol of index.defsByName.get(name) ?? []) {
+                if (owner && owner !== symbol.owner) continue;
+                matches.add(symbol);
+                found = true;
+            }
+        }
+        if (!found) return;
+    }
+    return [...matches];
+}
+
 export function explore(indexes: readonly CodeIndex[], query: string, options: ExploreOptions): ExploreResult {
     const indexedFiles = indexes.reduce((sum, index) => sum + index.files.size, 0);
     const indexedSymbols = indexes.reduce((sum, index) => sum + index.symbolCount, 0);
@@ -305,7 +336,8 @@ export function explore(indexes: readonly CodeIndex[], query: string, options: E
     const header = `${indexedFiles} files, ${indexedSymbols} symbols indexed${indexes.length > 1 ? ` across ${indexes.length} roots` : ""}.`;
 
     const terms = parseQuery(query);
-    const scores = score(indexes, terms);
+    const exact = exactMatches(indexes, query);
+    const scores = exact ? new Map(exact.map(symbol => [symbol, 1])) : score(indexes, terms);
     const ranked = [...scores].sort((a, b) => b[1] - a[1]);
     const cutoff = ranked.length > 0 ? ranked[0][1] * 0.2 : 0;
     const seeds = ranked.filter(([, value]) => value >= cutoff).slice(0, MAX_CANDIDATES).map(([symbol]) => symbol);
@@ -314,7 +346,31 @@ export function explore(indexes: readonly CodeIndex[], query: string, options: E
         const similar = suggestions(indexes, terms);
         const text = [header, `No symbols match "${query}".`, similar.length > 0 ? `Similar names: ${similar.join(", ")}` : ""]
             .filter(Boolean).join("\n");
-        return { text, symbols: [], indexedFiles, indexedSymbols };
+        return { text: bounded(text, options.tokenBudget), symbols: [], indexedFiles, indexedSymbols };
+    }
+
+    if (options.mode === "lookup" || options.mode === "callers") {
+        const lines: string[] = [];
+        const files = new Set<CodeFile>();
+        const symbols: ExploreSymbol[] = [];
+        for (const symbol of seeds) {
+            if (!files.has(symbol.file) && files.size >= options.maxFiles) continue;
+            files.add(symbol.file);
+            const name = qualified(symbol);
+            const file = display(symbol.file);
+            symbols.push({ name, kind: symbol.kind, file, startLine: symbol.start, endLine: symbol.end });
+            lines.push(`${name} ${file}:${symbol.start}-${symbol.end}`);
+            if (options.mode === "callers") {
+                const calls = referencesTo(symbol).filter(ref => ref.kind === "call");
+                for (const ref of calls.slice(0, 40)) {
+                    lines.push(`← ${ref.from ? qualified(ref.from) : "(top level)"} ${location(ref.file, ref.line)}`);
+                }
+                if (calls.length > 40) lines.push(`+${calls.length - 40} calls`);
+            }
+        }
+        const omitted = ranked.length - symbols.length;
+        if (omitted) lines.push(`+${omitted} other matches`);
+        return { text: bounded(lines.join("\n"), options.tokenBudget), symbols, indexedFiles, indexedSymbols };
     }
 
     const seedSet = new Set(seeds);
@@ -396,7 +452,7 @@ export function explore(indexes: readonly CodeIndex[], query: string, options: E
     }
 
     return {
-        text: sections.join("\n\n"),
+        text: bounded(sections.join("\n\n"), options.tokenBudget),
         symbols: shown.map((symbol) => ({
             name: qualified(symbol),
             kind: symbol.kind,

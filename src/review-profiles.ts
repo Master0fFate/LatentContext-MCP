@@ -1,11 +1,20 @@
+import lens0 from "../prompts/cybersec-auditor-general-v2.0.md" with { type: "text" };
+import lens1 from "../prompts/design-audit-director-v2.0.md" with { type: "text" };
+import lens2 from "../prompts/performance-reliability-auditor-v2.0.md" with { type: "text" };
+import lens3 from "../prompts/universal-auditor-general-v3.md" with { type: "text" };
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+
 import { log } from "./logger.js";
 
 export const REVIEW_PROFILES_ENV = "LATENTCONTEXT_REVIEW_PROFILES";
 
-const BUNDLED_PROFILES = fileURLToPath(new URL("../prompts/", import.meta.url));
+const bundled = [
+    ["cybersec-auditor-general-v2.0", lens0],
+    ["design-audit-director-v2.0", lens1],
+    ["performance-reliability-auditor-v2.0", lens2],
+    ["universal-auditor-general-v3", lens3],
+] as const;
 
 export interface ReviewProfile {
     id: string;
@@ -13,7 +22,10 @@ export interface ReviewProfile {
     body: string;
 }
 
-export function loadReviewProfiles(dir: string = process.env[REVIEW_PROFILES_ENV]?.trim() || BUNDLED_PROFILES): ReviewProfile[] {
+export function loadReviewProfiles(dir = process.env[REVIEW_PROFILES_ENV]?.trim()): ReviewProfile[] {
+    if (!dir) return bundled.map(([id, body]) => ({
+        id, title: /^#\s+(.+)$/m.exec(body)?.[1].trim() ?? id, body,
+    }));
     let names: string[];
     try {
         names = readdirSync(dir).filter((name) => name.toLowerCase().endsWith(".md")).sort();

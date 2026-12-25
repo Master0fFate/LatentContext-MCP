@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { CONFIG_FILE_NAME, DATA_DIR_ENV, resetConfig } from "../src/config.js";
 import { assembleContext } from "../src/context-assembler.js";
 import { closeDatabase, initDatabase } from "../src/database.js";

@@ -1,14 +1,15 @@
-import { encodingForModel } from "js-tiktoken";
+import { Tiktoken } from "js-tiktoken/lite";
+import ranks from "js-tiktoken/ranks/cl100k_base";
 
 // ---------------------------------------------------------------------------
 // Token counter using cl100k_base encoding (GPT-4 / Claude compatible)
 // ---------------------------------------------------------------------------
 
-let _encoder: ReturnType<typeof encodingForModel> | null = null;
+let _encoder: Tiktoken | null = null;
 
 function getEncoder() {
     if (!_encoder) {
-        _encoder = encodingForModel("gpt-4");
+        _encoder = new Tiktoken(ranks);
     }
     return _encoder;
 }
@@ -19,7 +20,7 @@ function getEncoder() {
 export function countTokens(text: string): number {
     if (!text || text.length === 0) return 0;
     const encoder = getEncoder();
-    return encoder.encode(text).length;
+    return encoder.encode(text, [], []).length;
 }
 
 /**
@@ -33,13 +34,13 @@ export function truncateToTokenBudget(
     if (!text || text.length === 0) return { text: "", tokens: 0 };
 
     const encoder = getEncoder();
-    const tokens = encoder.encode(text);
+    const tokens = encoder.encode(text, [], []);
 
     if (tokens.length <= budget) {
         return { text, tokens: tokens.length };
     }
 
-    // Truncate tokens and decode back to text
+    // Treat special-token spellings in user input as ordinary source text.
     const truncatedTokens = tokens.slice(0, budget);
     // js-tiktoken's decode returns a Uint8Array, convert to string
     const decoded = encoder.decode(truncatedTokens);

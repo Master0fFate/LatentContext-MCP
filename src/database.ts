@@ -1,4 +1,4 @@
-import type { DatabaseSync, StatementSync } from "node:sqlite";
+import { Database, type Statement } from "bun:sqlite";
 import { join } from "node:path";
 import { ensureDataDir, getConfig } from "./config.js";
 
@@ -220,17 +220,15 @@ CREATE INDEX IF NOT EXISTS idx_review_chunks_step ON review_chunks(review_id, st
 // Database singleton
 // ---------------------------------------------------------------------------
 
-let database: DatabaseSync | undefined;
+let database: Database | undefined;
 let transactionDepth = 0;
-const statements = new Map<string, StatementSync>();
+const statements = new Map<string, Statement>();
 
-export async function initDatabase(): Promise<DatabaseSync> {
-    // Defer Node's experimental SQLite diagnostic until stdio capture is active.
-    const { DatabaseSync } = await import("node:sqlite");
+export async function initDatabase(): Promise<Database> {
     if (database) return database;
     const { dataDir, sqliteFile } = getConfig().storage;
     ensureDataDir(dataDir);
-    const db = new DatabaseSync(join(dataDir, sqliteFile));
+    const db = new Database(join(dataDir, sqliteFile), { create: true, strict: true });
     try {
         db.exec("PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;");
         db.exec(`BEGIN IMMEDIATE; ${SCHEMA_SQL} ${INDEXES_SQL} COMMIT;`);
@@ -242,7 +240,7 @@ export async function initDatabase(): Promise<DatabaseSync> {
     }
 }
 
-export function getDb(): DatabaseSync {
+export function getDb(): Database {
     if (!database) throw new Error("Database not initialized. Call initDatabase() first.");
     return database;
 }
@@ -275,7 +273,7 @@ export function closeDatabase(): void {
     database = undefined;
 }
 
-function statement(sql: string): StatementSync {
+function statement(sql: string): Statement {
     let stmt = statements.get(sql);
     if (!stmt) {
         stmt = getDb().prepare(sql);
@@ -289,7 +287,7 @@ function queryAll<T>(sql: string, params: SqlParam[] = []): T[] {
 }
 
 function queryOne<T>(sql: string, params: SqlParam[] = []): T | undefined {
-    return statement(sql).get(...params) as T | undefined;
+    return (statement(sql).get(...params) ?? undefined) as T | undefined;
 }
 
 function runSql(sql: string, params: SqlParam[] = []): void {

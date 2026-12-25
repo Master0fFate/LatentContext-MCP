@@ -72,7 +72,7 @@ const DEFAULT_CONFIG: LatentContextConfig = {
         sqliteFile: "memory.db",
     },
     embedding: {
-        provider: "local",
+        provider: "none",
         model: "Xenova/all-MiniLM-L6-v2",
         dimensions: 384,
     },

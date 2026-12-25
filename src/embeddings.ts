@@ -1,7 +1,7 @@
 import { getConfig } from "./config.js";
 
 // ---------------------------------------------------------------------------
-// Local embedding via @huggingface/transformers (ONNX runtime)
+// Local embedding via ONNX Runtime Web (WASM)
 // ---------------------------------------------------------------------------
 
 type Pipeline = (
@@ -19,7 +19,7 @@ let _initError: string | null = null;
  * use and cached locally (~80MB for all-MiniLM-L6-v2).
  *
  * IMPORTANT: We suppress ALL console output during initialization because
- * @huggingface/transformers outputs download progress bars and ONNX runtime
+ * third-party libraries may emit download progress bars and ONNX runtime
  * status messages that would corrupt the MCP stdio JSON-RPC protocol.
  */
 async function initPipeline(): Promise<void> {
@@ -36,20 +36,8 @@ async function initPipeline(): Promise<void> {
         const modelName = config.embedding.model;
 
         try {
-            // Dynamic import keeps the ONNX runtime out of the startup path;
-            // it is only loaded once an embedding is actually requested.
-            const transformers = await import("@huggingface/transformers");
-            const { pipeline, env } = transformers;
-
-            // The library logs download progress and runtime status. Process
-            // output is already redirected to the log file, but keeping the
-            // library quiet avoids filling that file with progress bars.
-            env.allowRemoteModels = true;
-            env.logLevel = transformers.LogLevel?.ERROR ?? 40;
-
-            _pipeline = (await pipeline("feature-extraction", modelName, {
-                dtype: "fp32",
-            })) as unknown as Pipeline;
+            const { loadModel } = await import("./local-model.js");
+            _pipeline = await loadModel(modelName);
         } catch (error) {
             _initFailed = true;
             _initError = error instanceof Error ? error.message : String(error);
@@ -96,7 +84,8 @@ export async function embed(text: string): Promise<number[]> {
 
         const vectors = result.tolist();
         return vectors[0];
-    } catch {
+    } catch (error) {
+        _initError = error instanceof Error ? error.message : String(error);
         // Embedding call failed: return a zero vector instead of crashing.
         return new Array(config.embedding.dimensions).fill(0);
     }

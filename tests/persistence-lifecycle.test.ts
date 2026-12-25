@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { CONFIG_FILE_NAME, DATA_DIR_ENV, resetConfig } from "../src/config.js";
 import {
     closeDatabase,
@@ -206,14 +206,14 @@ test("session transitions archive durable Tier 0 and lifecycle failures remain r
 test("WAL reopens a legacy SQLite file and a failed nested write leaves no partial rows", async () => {
     const dir = useTemporaryStorage();
     try {
-        const { DatabaseSync } = await import("node:sqlite");
+        const { Database: DatabaseSync } = await import("bun:sqlite");
         const legacy = new DatabaseSync(join(dir, "memory.db"));
         legacy.exec(`CREATE TABLE summaries (id TEXT PRIMARY KEY, tier INTEGER, content TEXT, token_count INTEGER,
             created_at TEXT, updated_at TEXT, session_id TEXT, source_ids TEXT, metadata TEXT);
             INSERT INTO summaries VALUES ('legacy',1,'note',1,'2026-01-01T00:00:00.000Z','','old','[]','bad-json');`);
         legacy.close();
         const db = await initDatabase();
-        assert.equal(db.prepare("PRAGMA journal_mode").get()?.journal_mode, "wal");
+        assert.equal(db.prepare<{ journal_mode: string }, []>("PRAGMA journal_mode").get()?.journal_mode, "wal");
         const { withDatabaseTransaction, getSummaryById, deleteSummary } = await import("../src/database.js");
         assert.throws(() => withDatabaseTransaction(() => {
             withDatabaseTransaction(() => deleteSummary("legacy"));
@@ -291,7 +291,7 @@ test("accesses for a retrieval commit together or roll back together", async () 
             WHEN (SELECT count(*) FROM access_log) = 1
             BEGIN SELECT RAISE(ABORT, 'second write failed'); END;`);
         await assert.rejects(assembleContext("apples", 500), /second write failed/);
-        const count = db.prepare("SELECT count(*) AS n FROM access_log");
+        const count = db.prepare<{ n: number }, []>("SELECT count(*) AS n FROM access_log");
         assert.equal(count.get()?.n, 0);
         db.exec("DROP TRIGGER fail_second");
         await assembleContext("apples", 500);

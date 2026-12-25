@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { deduplicate } from "../src/deduplicate.js";
 
 test("rare-term probes match a linear first-match scan, including replacements and threshold ties", () => {

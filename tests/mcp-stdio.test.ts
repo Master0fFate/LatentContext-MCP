@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, test } from "node:test";
+import { afterAll as after, test } from "bun:test";
 import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
@@ -69,8 +69,8 @@ test("MCP stdio discovery and session memory workflow remain JSON-RPC-safe", asy
     );
 
     const transport = new StdioClientTransport({
-        command: process.execPath,
-        args: ["--import", "tsx", join(projectRoot, "src", "index.ts")],
+        command: process.env.LC_BINARY || process.execPath,
+        args: process.env.LC_BINARY ? [] : [join(projectRoot, "src", "index.ts")],
         cwd: projectRoot,
         env: { [DATA_DIR_ENV]: dataDir },
         stderr: "pipe",
