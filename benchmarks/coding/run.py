@@ -205,7 +205,7 @@ def apply(answer, seeds, literal):
     edits = {}
     for line in answer.splitlines():
         name, _, expr = line.partition(":")
-        expr = expr.strip().removeprefix(literal + " ").strip().rstrip(";")
+        expr = expr.strip().removeprefix(literal + " ").strip().rstrip(";,").rstrip()
         if name not in seeds or name in edits or not expr:
             return False
         file, source, bad = seeds[name]
@@ -217,6 +217,11 @@ def apply(answer, seeds, literal):
             "ceil",
             "round",
         }
+        # Permit equivalent arithmetic using the function parameter or
+        # conversion constant from a local assignment, even when the changed
+        # line refers only to the derived variable.
+        for rhs in re.findall(r"^  const [A-Za-z_]\w* = ([\w /]+);$", source, re.M):
+            allowed.update(re.findall(r"[A-Za-z_]\w*", rhs))
         if (
             not re.fullmatch(r"[a-zA-Z0-9_ +*/.,()=<>-]+", expr)
             or set(re.findall(r"[A-Za-z_]\w*", expr)) - allowed

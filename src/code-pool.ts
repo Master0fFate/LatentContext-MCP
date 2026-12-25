@@ -86,8 +86,8 @@ async function run<T>(task: WorkerTask): Promise<T> {
     }
 }
 
-export function scanInWorker(root: string, maxFiles: number): Promise<ScanResult> {
-    return run<ScanResult>({ kind: "scan", root, maxFiles });
+export function scanInWorker(root: string, maxFiles: number, candidates?: { scope: string; names: string[] }): Promise<ScanResult> {
+    return run<ScanResult>({ kind: "scan", root, maxFiles, candidates });
 }
 
 export async function parseInWorkers(

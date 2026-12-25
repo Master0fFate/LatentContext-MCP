@@ -110,6 +110,15 @@ export class CodeIndex {
         this.cachePath = join(cacheDir, `${createHash("sha1").update(root).digest("hex").slice(0, 16)}.bin`);
     }
 
+    // A one-shot edit slice has no references outside its scope. Keep it
+    // separate from the persistent graph so it can never poison a snapshot.
+    static async editSlice(root: string, scope: string, names: string[]): Promise<CodeIndex> {
+        const slice = new CodeIndex(root, "");
+        const {files} = await scanInWorker(root, MAX_FILES, {scope, names});
+        await slice.parse(files);
+        return slice;
+    }
+
     ready(): Promise<void> {
         this.refreshing ??= this.refresh().finally(() => {
             this.refreshing = null;

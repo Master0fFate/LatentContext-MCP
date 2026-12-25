@@ -76,6 +76,14 @@ export async function getCodeIndexes(roots: readonly string[]): Promise<CodeInde
     return selected;
 }
 
+export async function editIndexes(roots: readonly string[], query: string, scope: string): Promise<CodeIndex[]> {
+    const names = [...new Set(query.trim().split(/[\s,]+/).filter(Boolean).map(s => s.split(/\.|::|#|->/).at(-1)!))];
+    if (names.length > 60) throw Error("Batch at most 60 names per edit query.");
+    const path = scope.replaceAll("\\", "/").replace(/^\.\//, "").replace(/\/+$/, "");
+    if (!path || roots.some(root => indexes.has(root))) return getCodeIndexes(roots);
+    return Promise.all(roots.map(root => CodeIndex.editSlice(root, path, names)));
+}
+
 export async function warmCodeIndexes(server: Server): Promise<void> {
     const roots = await resolveCodeRoots(server);
     for (const [root, index] of indexes) {
@@ -83,7 +91,7 @@ export async function warmCodeIndexes(server: Server): Promise<void> {
         index.close();
         indexes.delete(root);
     }
-    await getCodeIndexes(roots);
+    if (!codeOnly()) await getCodeIndexes(roots);
 }
 
 export function watchClientRoots(server: Server): void {

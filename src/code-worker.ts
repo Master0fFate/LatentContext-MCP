@@ -13,7 +13,7 @@ export interface ParseItem {
 
 export type WorkerTask =
     | { kind: "text"; root: string; request: TextRequest }
-    | { kind: "scan"; root: string; maxFiles: number }
+    | { kind: "scan"; root: string; maxFiles: number; candidates?: { scope: string; names: string[] } }
     | { kind: "parse"; root: string; files: ParseItem[] };
 
 export async function parseFiles(root: string, files: readonly ParseItem[]): Promise<Array<ParsedFile | null>> {
@@ -30,7 +30,21 @@ export async function parseFiles(root: string, files: readonly ParseItem[]): Pro
 
 parentPort?.on("message", (task: WorkerTask) => {
     const work = Promise.resolve().then(async () => {
-        if (task.kind === "scan") return scanTree(task.root, "", task.maxFiles);
+        if (task.kind === "scan") {
+            const result = scanTree(task.root, "", task.maxFiles);
+            if (task.candidates) {
+                const { scope, names } = task.candidates;
+                result.files = result.files.filter(({path}) => {
+                    if (path !== scope && !path.startsWith(scope + "/")) return false;
+                    try {
+                        const source = readFileSync(join(task.root, path), "utf8");
+                        return names.some(name => source.includes(name));
+                    } catch { return false; }
+                });
+                result.dirs = [];
+            }
+            return result;
+        }
         if (task.kind === "text") return searchText(task.root, task.request);
         return parseFiles(task.root, task.files);
     });

@@ -18,7 +18,7 @@ import { assembleContext, type RetrievalFilters } from "./context-assembler.js";
 import { basename } from "node:path";
 import { textInWorker } from "./code-pool.js";
 import { bounded, explore } from "./code-explore.js";
-import { codeOnly, codeIndexEnabled, getCodeIndexes, resolveCodeRoots, watchClientRoots } from "./code-workspace.js";
+import { codeOnly, codeIndexEnabled, editIndexes, getCodeIndexes, resolveCodeRoots, watchClientRoots } from "./code-workspace.js";
 import { getGraphSchema } from "./knowledge-graph.js";
 import { log } from "./logger.js";
 import {
@@ -407,7 +407,10 @@ export function createServer(): McpServer {
                 if (contains && mode !== "edit") return errorResult("Use contains with edit mode.");
                 if (scope && mode !== "edit" && mode !== "text" && mode !== "files") return errorResult("Use scope with edit, files or text.");
                 if ((start_line || max_lines) && mode !== "read" && mode !== "text") return errorResult("Use line ranges with read or text.");
-                const result = textMode ? undefined : explore(await getCodeIndexes(roots), query, {
+                const result = textMode ? undefined : explore(
+                    minimal && mode === "edit" && scope
+                        ? await editIndexes(roots, query, scope)
+                        : await getCodeIndexes(roots), query, {
                     mode, scope, contains, maxFiles: fileLimit, tokenBudget: budget,
                 });
                 let text = result?.text;

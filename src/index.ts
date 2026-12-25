@@ -85,7 +85,7 @@ async function main(): Promise<void> {
                 .sendLoggingMessage({ level, logger: "latentcontext", data: { message, ...data } })
                 .catch(() => undefined);
         }, "info");
-        if (codeIndexEnabled()) {
+        if (codeIndexEnabled() && !codeOnly()) {
             warmCodeIndexes(server.server).catch((error: unknown) => log("warning", "Code index warmup failed", error));
         }
     };
