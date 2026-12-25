@@ -5,7 +5,9 @@ import { splitWords, type CodeFile, type CodeIndex, type CodeRef, type CodeSymbo
 import { CONTAINER_KINDS } from "./code-languages.js";
 
 export interface ExploreOptions {
-    mode?: "source" | "lookup" | "callers";
+    mode?: "source" | "lookup" | "callers" | "edit";
+    contains?: string;
+    scope?: string;
     maxFiles: number;
     tokenBudget: number;
 }
@@ -328,6 +330,61 @@ function exactMatches(indexes: readonly CodeIndex[], query: string): CodeSymbol[
     return [...matches];
 }
 
+// An edit is an exact query. A typo in one requested name must not expand the
+// rest of a batch into a fuzzy graph search. Resolve every name independently.
+function editView(indexes: readonly CodeIndex[], query: string, options: ExploreOptions,
+    display: (file: CodeFile) => string): Pick<ExploreResult, "text" | "symbols"> {
+    const requested = [...new Set(query.trim().split(/[\s,]+/).filter(Boolean))];
+    if (requested.length > MAX_CANDIDATES) throw Error("Batch at most 60 names per edit query.");
+    const scope = options.scope?.replaceAll("\\", "/").replace(/^\.\//, "").replace(/\/+$/, "");
+    const files = new Map<CodeFile, string[] | null>();
+    const symbols: ExploreSymbol[] = [];
+    const output: string[] = [];
+    const seen = new Set<CodeSymbol>();
+    let bytes = 0;
+    let omitted = 0;
+    for (const token of requested) {
+        const matches = (exactMatches(indexes, token) ?? []).filter(({file}) =>
+            !scope || file.path === scope || file.path.startsWith(scope + "/"));
+        if (!matches.length) output.push(token + " (not found)");
+        for (const symbol of matches) {
+            if (seen.has(symbol)) continue;
+            seen.add(symbol);
+            const {file, start, end} = symbol;
+            if (symbols.length >= MAX_CANDIDATES || (!files.has(file) && files.size >= options.maxFiles)) {
+                omitted++;
+                continue;
+            }
+            if (!files.has(file)) files.set(file, readLines(file));
+            const lines = files.get(file);
+            const path = display(file);
+            if (!lines || lines.length < end) {
+                output.push(path + " (unavailable, retry after refresh)");
+                continue;
+            }
+            const name = qualified(symbol);
+            const selected: string[] = [];
+            for (let n=start; n<=end; n++) {
+                const line = lines[n-1];
+                if (options.contains && !line.includes(options.contains)) continue;
+                if (selected.length >= MAX_SYMBOL_LINES || bytes > options.tokenBudget * 12) {
+                    selected.push("… truncated");
+                    break;
+                }
+                const row = n + " " + line;
+                selected.push(row);
+                bytes += Buffer.byteLength(row);
+            }
+            if (!selected.length) continue;
+            output.push(name + " " + path + "\n" + selected.join("\n"));
+            symbols.push({name,kind:symbol.kind,file:path,startLine:start,endLine:end});
+        }
+    }
+    if (omitted) output.push("+" + omitted + " matches omitted");
+    if (options.contains && !symbols.length) output.push("No lines matched the literal filter.");
+    return {text: bounded(output.join("\n"), options.tokenBudget), symbols};
+}
+
 export function explore(indexes: readonly CodeIndex[], query: string, options: ExploreOptions): ExploreResult {
     const indexedFiles = indexes.reduce((sum, index) => sum + index.files.size, 0);
     const indexedSymbols = indexes.reduce((sum, index) => sum + index.symbolCount, 0);
@@ -335,6 +392,10 @@ export function explore(indexes: readonly CodeIndex[], query: string, options: E
     const location = (file: CodeFile, line: number): string => `${display(file)}:${line}`;
     const header = `${indexedFiles} files, ${indexedSymbols} symbols indexed${indexes.length > 1 ? ` across ${indexes.length} roots` : ""}.`;
 
+    if (options.mode === "edit") {
+        return {...editView(indexes, query, options, display), indexedFiles, indexedSymbols};
+    }
+    if (options.contains || options.scope) throw Error("'contains' and 'scope' require mode 'edit'.");
     const terms = parseQuery(query);
     const exact = exactMatches(indexes, query);
     const scores = exact ? new Map(exact.map(symbol => [symbol, 1])) : score(indexes, terms);

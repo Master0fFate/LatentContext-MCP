@@ -1,8 +1,8 @@
 name: CI
 on:
   push:
-    branches: [main]
-    tags: ['v4.1.*']
+    branches: [main, v4.2]
+    tags: ['v4.2.*']
   pull_request:
   workflow_dispatch:
 permissions:
@@ -66,7 +66,7 @@ jobs:
 
   release:
     needs: test
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v4.1.')
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v4.2.')
     runs-on: ubuntu-latest
     permissions:
       contents: write

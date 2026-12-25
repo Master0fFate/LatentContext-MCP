@@ -1,0 +1,48 @@
+name: Coding benchmark
+on:
+  push:
+    branches: [v4.2]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        model: [lfm, qwen, coder]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
+      - uses: astral-sh/setup-uv@v7
+      - name: Build and verify inputs
+        run: |
+          command -v rg || sudo apt-get install -y ripgrep
+          lscpu | head -18
+          rg --version
+          bun install --ignore-scripts --frozen-lockfile
+          bun run build
+          LC_LAB="$RUNNER_TEMP/lab" bash benchmarks/coding/setup.sh "${{ matrix.model }}"
+      - name: Run paired repairs
+        run: |
+          set -o pipefail
+          export LC_LAB="$RUNNER_TEMP/lab"
+          model="${{ matrix.model }}"
+          port=$(PYTHONPATH=benchmarks/coding python -c "import run;print(run.PORTS['$model'])")
+          "$LC_LAB/llama-b13714/llama-server" -m "$LC_LAB/$model.gguf" -c 4096 -t 4 -np 1 --port "$port" --host 127.0.0.1 --no-cache-prompt > model.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" || true' EXIT
+          curl --retry 25 --retry-all-errors --retry-delay 2 -fsS "http://127.0.0.1:$port/health"
+          echo
+          python benchmarks/coding/run.py --model "$model" | tee "$model.jsonl"
+          sha256sum "$model.jsonl"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: ${{ matrix.model }}
+          path: "*.jsonl"

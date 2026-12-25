@@ -2,7 +2,7 @@
 
 import { spawn } from "node:child_process";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import { closeCodeIndexes, codeIndexEnabled, warmCodeIndexes } from "./code-workspace.js";
+import { closeCodeIndexes, codeOnly, codeIndexEnabled, warmCodeIndexes } from "./code-workspace.js";
 import { getConfigSource, loadConfig } from "./config.js";
 import { closeDatabase, initDatabase } from "./database.js";
 import { captureProcessOutput, initLogFile, log, setLogSink } from "./logger.js";
@@ -50,10 +50,12 @@ async function main(): Promise<void> {
     log("info", `Config source: ${getConfigSource() ?? "defaults/env"}`);
     log("info", `Data directory: ${config.storage.dataDir}`);
 
-    // 3. Storage is mandatory; the server cannot operate without it.
+    // Code-only processes never open or rotate the memory database.
     try {
-        await initDatabase();
-        log("info", "Database initialized");
+        if (!codeOnly()) {
+            await initDatabase();
+            log("info", "Database initialized");
+        }
     } catch (error) {
         log("critical", "Failed to initialize database", error);
         process.exit(1);
@@ -61,7 +63,7 @@ async function main(): Promise<void> {
 
     // 4. Optionally open a session immediately so the first memory_store has
     //    somewhere to go even if the host never calls session_start.
-    if (config.session.autoStartOnBoot) {
+    if (!codeOnly() && config.session.autoStartOnBoot) {
         try {
             const session = await startSession(archiveWorkingMemory);
             log("info", `Auto-started session ${session.sessionId}`);

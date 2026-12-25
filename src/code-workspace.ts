@@ -22,6 +22,10 @@ const ROOTS_TIMEOUT_MS = 3_000;
 const indexes = new Map<string, CodeIndex>();
 let clientRoots: Promise<string[]> | null = null;
 
+export function codeOnly(): boolean {
+    return /^(1|true|on)$/i.test(process.env.LATENTCONTEXT_CODE_ONLY?.trim() ?? "");
+}
+
 export function codeIndexEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
     const value = env[CODE_INDEX_ENV]?.trim().toLowerCase();
     return value !== "0" && value !== "false" && value !== "off" && value !== "no";

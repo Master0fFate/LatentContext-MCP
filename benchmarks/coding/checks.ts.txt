@@ -1,0 +1,19 @@
+// The harness imports the two real modules as a and b in an isolated copy.
+import assert from "node:assert/strict";
+if (task==="rounding") {
+    for(const n of [-181,-119,-60,-1,0,1,59,60,61,120,899]) {
+        for(const f of [a,b]) assert.equal(f(n),Math.trunc(n/60));
+    }
+} else if (task==="ordering") {
+    for(const x of [-1200,0,59,13000]) for(const y of [-1200,0,59,13000]) {
+        assert.equal(a(new Date(x),new Date(y)),x<y);
+        assert.equal(b(x,y),x>y);
+    }
+} else {
+    for(const xs of [[],[5],[-4,3],[1,2,7,9],[0,-30,20,1]]) {
+        const sum=xs.reduce((v,n)=>v+n,0);
+        const denom=task==="averages"?xs.length:1;
+        assert.equal(a(xs),sum/denom);
+        assert.equal(b(xs.map(n=>({n})), item=>item.n*2),sum*2/denom);
+    }
+}

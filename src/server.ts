@@ -16,7 +16,7 @@ import { getConfig } from "./config.js";
 import { getEmbeddingError, isEmbeddingReady } from "./embeddings.js";
 import { assembleContext, type RetrievalFilters } from "./context-assembler.js";
 import { explore } from "./code-explore.js";
-import { codeIndexEnabled, getCodeIndexes, resolveCodeRoots, watchClientRoots } from "./code-workspace.js";
+import { codeOnly, codeIndexEnabled, getCodeIndexes, resolveCodeRoots, watchClientRoots } from "./code-workspace.js";
 import { getGraphSchema } from "./knowledge-graph.js";
 import { log } from "./logger.js";
 import {
@@ -67,7 +67,7 @@ export const SERVER_INSTRUCTIONS = [
 
 const REVIEW_INSTRUCTIONS = "For a code review, call review_start with the plan steps and apply the returned review lens, then call review_chunk for each changed chunk with your own findings; it adds syntax and security checks, caller impact, and a verdict, and tracks step status. Use review_status to resume and review_end to delete a finished review.";
 
-const CODE_INSTRUCTIONS = "Use code_explore for symbol navigation. Batch exact names in one query. Use mode lookup for definition locations, callers for direct call sites, or source for editing. Calls are inferred by name. Verify ambiguous matches and use text search for literals or dynamic references.";
+const CODE_INSTRUCTIONS = "Batch names in code_explore. Use edit for exact numbered code, contains for literal lines within edits, lookup for definitions, callers for name-based calls, source for graph context.";
 
 export const DEFAULT_EXPLORE_FILES = 10;
 export const DEFAULT_EXPLORE_TOKENS = 8000;
@@ -118,11 +118,13 @@ const forgetInputSchema = z.object({
 }).strict();
 
 const exploreInputSchema = z.object({
-    mode: z.enum(["lookup", "callers", "source"]).optional().describe("Locations, direct callers, or source with graph (default)."),
+    mode: z.enum(["lookup", "callers", "edit", "source"]).optional().describe("Locations, callers, exact code, or source with graph (default)."),
+    contains: z.string().min(1).optional().describe("Edit only. Keep lines containing this literal."),
+    scope: z.string().min(1).optional().describe("Edit only. Relative file or directory."),
     query: z.string().min(1).describe("Symbol names, file names, or a question about the code."),
     root: z.string().min(1).optional().describe("Absolute project directory. Defaults to the client roots."),
     max_files: z.number().int().min(1).max(30).optional().describe(`Maximum files with source (default ${DEFAULT_EXPLORE_FILES}).`),
-    token_budget: z.number().int().min(500).max(64000).optional().describe(`Maximum response tokens (default ${DEFAULT_EXPLORE_TOKENS}).`),
+    token_budget: z.number().int().min(64).max(64000).optional().describe(`Maximum response tokens (default ${DEFAULT_EXPLORE_TOKENS}).`),
 }).strict();
 
 const exploreOutputSchema = z.object({
@@ -361,18 +363,56 @@ function parseRetrievalFilters(
 // ---------------------------------------------------------------------------
 
 export function createServer(): McpServer {
+    const minimal = codeOnly();
     const codeEnabled = codeIndexEnabled();
+    if (minimal && !codeEnabled) throw Error("Code-only mode requires the code index.");
     const profiles = loadReviewProfiles();
     const startInputSchema = reviewStartInputSchema(profiles);
     const server = new McpServer(
         { name: SERVER_NAME, version: packageVersion, title: SERVER_TITLE },
         {
-            instructions: [SERVER_INSTRUCTIONS, codeEnabled ? CODE_INSTRUCTIONS : null, REVIEW_INSTRUCTIONS].filter(Boolean).join(" "),
+            instructions: minimal ? CODE_INSTRUCTIONS : [SERVER_INSTRUCTIONS, codeEnabled ? CODE_INSTRUCTIONS : null, REVIEW_INSTRUCTIONS].filter(Boolean).join(" "),
             capabilities: { logging: {} },
         }
     );
 
     // ── Tools ──────────────────────────────────────────────────────────────
+
+    if (codeEnabled) {
+        watchClientRoots(server.server);
+        server.registerTool(
+            "code_explore",
+            {
+                title: "Explore Code",
+                description: "Find code by names or question; source plus call graph.",
+                inputSchema: exploreInputSchema,
+                ...(minimal ? {} : {outputSchema: exploreOutputSchema}),
+                annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+            },
+            guarded("code_explore", exploreInputSchema, async ({ query, root, mode, scope, contains, max_files: maxFiles, token_budget: tokenBudget }) => {
+                if (query.trim().length === 0) {
+                    return errorResult("Error: 'query' must be a non-empty string.");
+                }
+                const roots = await resolveCodeRoots(server.server, root);
+                if (roots.length === 0) {
+                    return errorResult("Error: no project root found. Pass 'root' as an absolute project path or set LATENTCONTEXT_CODE_ROOT.");
+                }
+                const result = explore(await getCodeIndexes(roots), query, {
+                    mode, scope, contains,
+                    maxFiles: maxFiles ?? DEFAULT_EXPLORE_FILES,
+                    tokenBudget: tokenBudget ?? DEFAULT_EXPLORE_TOKENS,
+                });
+                return textResult(result.text, minimal ? undefined : {
+                    roots,
+                    indexedFiles: result.indexedFiles,
+                    indexedSymbols: result.indexedSymbols,
+                    symbols: result.symbols,
+                });
+            })
+        );
+    }
+
+    if (minimal) return server;
 
     server.registerTool(
         "session_start",
@@ -556,40 +596,6 @@ export function createServer(): McpServer {
             });
         })
     );
-
-    if (codeEnabled) {
-        watchClientRoots(server.server);
-        server.registerTool(
-            "code_explore",
-            {
-                title: "Explore Code",
-                description: "Find code by names or question; source plus call graph.",
-                inputSchema: exploreInputSchema,
-                outputSchema: exploreOutputSchema,
-                annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-            },
-            guarded("code_explore", exploreInputSchema, async ({ query, root, mode, max_files: maxFiles, token_budget: tokenBudget }) => {
-                if (query.trim().length === 0) {
-                    return errorResult("Error: 'query' must be a non-empty string.");
-                }
-                const roots = await resolveCodeRoots(server.server, root);
-                if (roots.length === 0) {
-                    return errorResult("Error: no project root found. Pass 'root' as an absolute project path or set LATENTCONTEXT_CODE_ROOT.");
-                }
-                const result = explore(await getCodeIndexes(roots), query, {
-                    mode,
-                    maxFiles: maxFiles ?? DEFAULT_EXPLORE_FILES,
-                    tokenBudget: tokenBudget ?? DEFAULT_EXPLORE_TOKENS,
-                });
-                return textResult(result.text, {
-                    roots,
-                    indexedFiles: result.indexedFiles,
-                    indexedSymbols: result.indexedSymbols,
-                    symbols: result.symbols,
-                });
-            })
-        );
-    }
 
     server.registerTool(
         "review_start",

@@ -45,3 +45,5 @@ test-*.mjs
 *.zip
 *.tar.gz
 *.rar
+
+__pycache__/
