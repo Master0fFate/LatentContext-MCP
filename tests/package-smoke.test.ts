@@ -18,7 +18,7 @@ test("isolated executable indexes workers, tracks edits and runs a review over s
         const src = "export function computeTax(total: number) { return total * 0.18; }";
         writeFileSync(join(dir, "rates.ts"), src);
         writeFileSync(join(dir, "checkout.ts"), "export function checkout() { return computeTax(100); }");
-        for (let i = 0; i < 80; i++) writeFileSync(join(dir, i + ".py"), `def invoice${i}():\n    return ${i}\n`);
+        for (let i = 0; i < 160; i++) writeFileSync(join(dir, i + ".py"), `def invoice${i}():\n    return ${i}\n`);
         writeFileSync(join(dir, ".gitignore"), "private.ts\n");
         writeFileSync(join(dir, "private.ts"), "function computeTax() {}");
         writeFileSync(join(dir, "config.json"), JSON.stringify({
@@ -39,7 +39,7 @@ test("isolated executable indexes workers, tracks edits and runs a review over s
         const callers = await call("code_explore", { query, mode: "callers" });
         assert.match(callers.text, /checkout checkout.ts:1/);
         assert.doesNotMatch(callers.text, /private.ts/);
-        assert.equal(callers.data.indexedFiles, 82);
+        assert.equal(callers.data.indexedFiles, 162);
         const batch = await call("code_explore", { query: "invoice1 computeTax", mode: "lookup" });
         assert.match(batch.text, /invoice1 1.py:1/);
         assert.match(batch.text, /computeTax rates.ts:1/);

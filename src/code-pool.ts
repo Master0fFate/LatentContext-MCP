@@ -16,7 +16,7 @@ interface Slot {
 const WORKER_URL = extname(fileURLToPath(import.meta.url)) === ".ts"
     ? new URL("./code-worker.ts", import.meta.url) : "./code-worker.js";
 const POOL_SIZE = Math.max(1, Math.min(availableParallelism() - 1, 8));
-const PARSE_CHUNK = 32;
+const PARSE_CHUNK = 128;
 const IDLE_MS = 30_000;
 
 const slots: Slot[] = [];

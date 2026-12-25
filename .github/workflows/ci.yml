@@ -1,7 +1,7 @@
 name: CI
 on:
   push:
-    branches: [main, v4.1-bun]
+    branches: [main, v4.1.1-qa]
     tags: ['v4.1.*']
   pull_request:
   workflow_dispatch:
@@ -37,6 +37,10 @@ jobs:
       - name: Test the compiled MCP server
         run: |
           export LC_BINARY=$(bun -e 'console.log(require("node:path").resolve("dist/latentcontext"+(process.platform==="win32"?".exe":"")))')
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            export LC_MODEL=$(bun -e 'console.log(require("node:path").resolve("dist/qa-model"))')
+            bun scripts/qa-model.ts "$LC_MODEL"
+          fi
           bun run test
       - if: matrix.os == 'ubuntu-latest'
         run: bun audit

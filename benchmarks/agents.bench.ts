@@ -71,7 +71,7 @@ async function measure(files: number, name: string, call: (query: string) => Pro
         texts.push(text);
         results.push(rendered);
     }
-    console.log(JSON.stringify({ corpus: files ? "orders" : "latent-v4-src", files: files || 24, name, runs, firstMs: name === "v4.1-source" ? null : firstMs, meanMs: mean(times), p95Ms: p95(times),
+    console.log(JSON.stringify({ corpus: files ? "orders" : "latent-v4-src", files: files || 24, name, runs, firstMs: name.endsWith("-source") ? null : firstMs, meanMs: mean(times), p95Ms: p95(times),
         textTokens: mean(texts.map(countTokens)), resultTokens: mean(results.map(countTokens)) }));
 }
 try {
@@ -85,18 +85,21 @@ try {
                 return [text, text];
             });
         }
-        for (const legacy of [true, false]) {
-            const data = join(work, "data-" + files + "-" + legacy);
+        const versions = process.env.LC_PREVIOUS ? ["4.0.0", "4.1.0", "4.1.1"] : ["4.0.0", "4.1.1"];
+        const offset = Number(process.env.LC_OFFSET ?? 0) % versions.length;
+        for (const version of versions.slice(offset).concat(versions.slice(0, offset))) {
+            const legacy = version === "4.0.0";
+            const data = join(work, "data-" + files + "-" + version);
             mkdirSync(data);
             writeFileSync(join(data, "latentcontext.config.json"), '{"embedding":{"provider":"none"}}');
             const client = new Client({ name: "navigation-bench", version: "1" });
             const start = performance.now();
             try {
-                await client.connect(new StdioClientTransport({command: legacy ? "node" : binary,
+                await client.connect(new StdioClientTransport({command: legacy ? "node" : version === "4.1.0" ? resolve(process.env.LC_PREVIOUS!) : binary,
                     args: legacy ? [resolve(baseline)] : [], cwd: root,
                     env: { LATENTCONTEXT_CODE_ROOT: root, LATENTCONTEXT_DATA_DIR: data } }));
                 for (const mode of legacy ? ["default"] : ["callers", "source"]) {
-                    await measure(files, legacy ? "v4" : "v4.1-" + mode, async query => {
+                    await measure(files, version + "-" + mode, async query => {
                         const result = await client.callTool({ name: "code_explore", arguments: legacy ? { query } : { query, mode } });
                         assert.ok(!result.isError, JSON.stringify(result));
                         assert.equal((result.structuredContent as { indexedFiles: number }).indexedFiles, files || 24);

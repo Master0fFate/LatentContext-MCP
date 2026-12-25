@@ -96,13 +96,15 @@ function cachedTerms(id: string, content: string): Set<string> {
     return parsed;
 }
 
+const compareIds = new Intl.Collator().compare;
+
 /** Higher query relevance always wins; remaining criteria break ties predictably. */
 function compareCandidates(a: ContextCandidate, b: ContextCandidate): number {
     return (
         b.similarity - a.similarity ||
-        b.createdAt.localeCompare(a.createdAt) ||
+        (b.createdAt === a.createdAt ? 0 : b.createdAt < a.createdAt ? -1 : 1) ||
         b.priority - a.priority ||
-        a.id.localeCompare(b.id)
+        compareIds(a.id, b.id)
     );
 }
 

@@ -52,7 +52,7 @@ interface CachePayload {
 
 const CACHE_VERSION = manifest.version;
 const MAX_FILES = 200_000;
-const INLINE_PARSE_LIMIT = 48;
+const INLINE_PARSE_LIMIT = 128;
 const MAX_DIRTY = 4_000;
 const MAX_LINUX_WATCHED_DIRS = 8_000;
 const SAVE_DELAY_MS = 1_500;

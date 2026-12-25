@@ -1,6 +1,6 @@
 import { Tokenizer } from "@huggingface/tokenizers";
-import * as ort from "onnxruntime-web/wasm";
-import wasm from "onnxruntime-web/ort-wasm-simd-threaded.wasm" with { type: "file" };
+import * as ort from "onnxruntime-node";
+import { availableParallelism } from "node:os";
 import { existsSync } from "node:fs";
 import { mkdir, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
@@ -37,9 +37,11 @@ export async function loadModel(model: string) {
     );
     const options = await Bun.file(config).json();
     const tokenizer = new Tokenizer(await Bun.file(json).json(), options);
-    ort.env.wasm.numThreads = 1;
-    ort.env.wasm.wasmBinary = await Bun.file(wasm).arrayBuffer();
-    const session = await ort.InferenceSession.create(new Uint8Array(await Bun.file(weights).arrayBuffer()));
+    const session = await ort.InferenceSession.create(weights, {
+        executionProviders: ["cpu"],
+        intraOpNumThreads: Math.min(4, availableParallelism()),
+        interOpNumThreads: 1,
+    });
     const maxLength = Math.min(512, options.model_max_length || 512);
     async function encode(text: string): Promise<number[]> {
         const { ids } = tokenizer.encode(text);

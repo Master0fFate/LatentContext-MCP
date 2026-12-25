@@ -198,7 +198,7 @@ function syntaxIssues(root: Node): SyntaxIssue[] {
 
 async function withTree<T>(lang: LanguageId, source: string, read: (root: Node, query: Query) => T): Promise<T | null> {
     const [instance, grammar] = await Promise.all([getParser(), getGrammar(lang)]);
-    instance.setLanguage(grammar.language);
+    if (instance.language !== grammar.language) instance.setLanguage(grammar.language);
     const tree = instance.parse(source);
     if (!tree) return null;
     try {

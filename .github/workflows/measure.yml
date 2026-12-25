@@ -1,0 +1,49 @@
+name: Benchmark patch
+on:
+  push:
+    branches: [v4.1.1-qa]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: patch
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          path: lc40
+          ref: v4.0.0
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          path: lc41
+          ref: v4.1.0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24.22.3
+          package-manager-cache: false
+      - name: Prepare three revisions
+        run: |
+          command -v rg || sudo apt-get install -y ripgrep
+          lscpu | head -18
+          rg --version
+          (cd lc40 && bun install --ignore-scripts && bun run build)
+          for dir in lc41 patch; do (cd "$dir" && bun install --ignore-scripts --frozen-lockfile && bun run build); done
+          bun patch/scripts/qa-model.ts "$PWD/minilm"
+      - name: Rotate server order on one runner
+        run: |
+          export LATENTCONTEXT_BENCH_MODEL="$PWD/minilm"
+          cd patch
+          bash benchmarks/compare.sh
+      - uses: actions/upload-artifact@v6
+        with:
+          name: measurements
+          path: patch/dist/*-results.jsonl
