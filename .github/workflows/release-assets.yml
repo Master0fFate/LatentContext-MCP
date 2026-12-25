@@ -1,0 +1,42 @@
+name: Attach v4 GitHub release assets
+on:
+  push:
+    branches: [release-assets-v4]
+    paths: [.github/workflows/release-assets.yml]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      ONNXRUNTIME_NODE_INSTALL_CUDA: skip
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 48b10561de604590903f5ed5d0e1313562e36b58
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24.22.3
+      - run: npm ci --no-audit
+      - run: npm pack
+      - run: echo 'a43b290a954f962c24102a4311b332c3140379bfda2c2f224ada2a7c0b2f9cfb  latentcontext-mcp-4.0.0.tgz' | sha256sum --check
+      - uses: actions/upload-artifact@v4
+        with:
+          name: compiled
+          path: latentcontext-mcp-4.0.0.tgz
+          retention-days: 1
+  upload:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: compiled
+      - run: |
+          echo 'a43b290a954f962c24102a4311b332c3140379bfda2c2f224ada2a7c0b2f9cfb  latentcontext-mcp-4.0.0.tgz' | sha256sum --check
+          gh release upload v4.0.0 latentcontext-mcp-4.0.0.tgz --repo Master0fFate/LatentContext-MCP
+        env:
+          GH_TOKEN: ${{ github.token }}
