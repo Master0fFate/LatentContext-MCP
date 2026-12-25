@@ -303,7 +303,7 @@ function suggestions(indexes: readonly CodeIndex[], terms: QueryTerms): string[]
 
 // A UTF-8 byte is an upper bound of one cl100k token. Most compact
 // responses need neither a tokenizer initialization nor a file read.
-function bounded(text: string, budget: number): string {
+export function bounded(text: string, budget: number): string {
     if (Buffer.byteLength(text) <= budget) return text;
     const clipped = truncateToTokenBudget(text, budget);
     if (clipped.text === text) return text;

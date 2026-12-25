@@ -3,6 +3,7 @@ import { extname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
 import type { ParsedFile } from "./code-parser.js";
+import type { TextHits, TextRequest } from "./code-text.js";
 import type { ScanResult } from "./code-scan.js";
 import type { ParseItem, WorkerTask } from "./code-worker.js";
 
@@ -111,4 +112,8 @@ export function shutdownPool(): void {
         retire(slot, new Error("Code worker pool shut down"));
         void slot.worker.terminate();
     }
+}
+
+export function textInWorker(root: string, request: TextRequest): Promise<TextHits> {
+    return run<TextHits>({kind: "text", root, request});
 }

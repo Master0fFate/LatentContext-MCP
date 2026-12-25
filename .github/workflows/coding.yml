@@ -1,7 +1,5 @@
 name: Coding benchmark
 on:
-  push:
-    branches: [v4.2]
   workflow_dispatch:
 permissions:
   contents: read
@@ -21,6 +19,8 @@ jobs:
         with:
           bun-version: 1.5.0
       - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: false
       - name: Build and verify inputs
         run: |
           command -v rg || sudo apt-get install -y ripgrep

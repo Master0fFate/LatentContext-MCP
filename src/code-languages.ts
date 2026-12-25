@@ -353,8 +353,31 @@ const EXTENSIONS = new Map<string, LanguageId>([
     [".ex", "elixir"], [".exs", "elixir"],
 ]);
 
+const FILENAMES = new Map<string, LanguageId>([
+    ["gemfile", "ruby"], ["rakefile", "ruby"], ["guardfile", "ruby"],
+    [".bashrc", "bash"], [".bash_profile", "bash"],
+]);
+export const extensionConfig = process.env.LATENTCONTEXT_EXTENSIONS?.trim() || "{}";
+const aliases: unknown = JSON.parse(extensionConfig);
+if (!aliases || typeof aliases !== "object" || Array.isArray(aliases)) {
+    throw Error("LATENTCONTEXT_EXTENSIONS must be a JSON object mapping suffixes or filenames to language IDs.");
+}
+for (const [pattern, lang] of Object.entries(aliases)) {
+    if (!pattern || /[\\/]/.test(pattern) || typeof lang !== "string" || !Object.hasOwn(LANGUAGES, lang)) {
+        throw Error("Invalid LATENTCONTEXT_EXTENSIONS entry: " + pattern);
+    }
+    const target = pattern.startsWith(".") ? EXTENSIONS : FILENAMES;
+    target.set(pattern.toLowerCase(), lang as LanguageId);
+}
+
 export function languageForPath(path: string): LanguageId | undefined {
-    const dot = path.lastIndexOf(".");
-    if (dot <= path.lastIndexOf("/") || path.endsWith(".min.js")) return undefined;
-    return EXTENSIONS.get(path.slice(dot).toLowerCase());
+    const file = path.slice(Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\")) + 1).toLowerCase();
+    const explicit = FILENAMES.get(file);
+    if (explicit) return explicit;
+    if (file.endsWith(".min.js")) return undefined;
+    for (let i=file.indexOf("."); i!==-1; i=file.indexOf(".",i+1)) {
+        const lang = EXTENSIONS.get(file.slice(i));
+        if (lang) return lang;
+    }
+    return undefined;
 }

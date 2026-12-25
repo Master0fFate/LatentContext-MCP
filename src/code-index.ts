@@ -4,7 +4,7 @@ import { rename, writeFile } from "node:fs/promises";
 import manifest from "../package.json" with { type: "json" };
 import { dirname, join, sep } from "node:path";
 import { deserialize, serialize } from "node:v8";
-import { languageForPath, REF_KINDS, SYMBOL_KINDS, type LanguageId, type RefKind, type SymbolKind } from "./code-languages.js";
+import { extensionConfig, languageForPath, REF_KINDS, SYMBOL_KINDS, type LanguageId, type RefKind, type SymbolKind } from "./code-languages.js";
 import type { ParsedFile, RefTuple, SymbolTuple } from "./code-parser.js";
 import { parseInWorkers, scanInWorker } from "./code-pool.js";
 import { IGNORED_DIRS, isPathIgnored, MAX_FILE_BYTES, scanTree, type ScanEntry } from "./code-scan.js";
@@ -50,7 +50,7 @@ interface CachePayload {
     files: CachedFile[];
 }
 
-const CACHE_VERSION = manifest.version;
+const CACHE_VERSION = manifest.version + ":" + extensionConfig;
 const MAX_FILES = 200_000;
 const INLINE_PARSE_LIMIT = 128;
 const MAX_DIRTY = 4_000;

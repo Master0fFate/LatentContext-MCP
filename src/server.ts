@@ -15,7 +15,9 @@ import {
 import { getConfig } from "./config.js";
 import { getEmbeddingError, isEmbeddingReady } from "./embeddings.js";
 import { assembleContext, type RetrievalFilters } from "./context-assembler.js";
-import { explore } from "./code-explore.js";
+import { basename } from "node:path";
+import { textInWorker } from "./code-pool.js";
+import { bounded, explore } from "./code-explore.js";
 import { codeOnly, codeIndexEnabled, getCodeIndexes, resolveCodeRoots, watchClientRoots } from "./code-workspace.js";
 import { getGraphSchema } from "./knowledge-graph.js";
 import { log } from "./logger.js";
@@ -67,7 +69,7 @@ export const SERVER_INSTRUCTIONS = [
 
 const REVIEW_INSTRUCTIONS = "For a code review, call review_start with the plan steps and apply the returned review lens, then call review_chunk for each changed chunk with your own findings; it adds syntax and security checks, caller impact, and a verdict, and tracks step status. Use review_status to resume and review_end to delete a finished review.";
 
-const CODE_INSTRUCTIONS = "Batch names in code_explore. Use edit for exact numbered code, contains for literal lines within edits, lookup for definitions, callers for name-based calls, source for graph context.";
+const CODE_INSTRUCTIONS = "Batch names in code_explore. Use edit for exact numbered code, contains for literal lines within edits, lookup for definitions, callers for name-based calls, source for graph context. For any UTF-8 project file use files to find paths, text to search literally or read for numbered lines.";
 
 export const DEFAULT_EXPLORE_FILES = 10;
 export const DEFAULT_EXPLORE_TOKENS = 8000;
@@ -118,10 +120,12 @@ const forgetInputSchema = z.object({
 }).strict();
 
 const exploreInputSchema = z.object({
-    mode: z.enum(["lookup", "callers", "edit", "source"]).optional().describe("Locations, callers, exact code, or source with graph (default)."),
+    mode: z.enum(["lookup", "callers", "edit", "source", "text", "files", "read"]).optional().describe("Symbols or source (default), literal text, file paths or read range."),
     contains: z.string().min(1).optional().describe("Edit only. Keep lines containing this literal."),
-    scope: z.string().min(1).optional().describe("Edit only. Relative file or directory."),
-    query: z.string().min(1).describe("Symbol names, file names, or a question about the code."),
+    scope: z.string().min(1).optional().describe("Relative file or folder for edit, text or files."),
+    start_line: z.number().int().min(1).optional().describe("First line for read or text."),
+    max_lines: z.number().int().min(1).max(500).optional().describe("Line limit for read or text."),
+    query: z.string().min(1).describe("Symbols, literal, path fragment (* for all) or relative path to read."),
     root: z.string().min(1).optional().describe("Absolute project directory. Defaults to the client roots."),
     max_files: z.number().int().min(1).max(30).optional().describe(`Maximum files with source (default ${DEFAULT_EXPLORE_FILES}).`),
     token_budget: z.number().int().min(64).max(64000).optional().describe(`Maximum response tokens (default ${DEFAULT_EXPLORE_TOKENS}).`),
@@ -389,7 +393,7 @@ export function createServer(): McpServer {
                 ...(minimal ? {} : {outputSchema: exploreOutputSchema}),
                 annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
             },
-            guarded("code_explore", exploreInputSchema, async ({ query, root, mode, scope, contains, max_files: maxFiles, token_budget: tokenBudget }) => {
+            guarded("code_explore", exploreInputSchema, async ({ query, root, mode, scope, contains, start_line, max_lines, max_files: maxFiles, token_budget: tokenBudget }) => {
                 if (query.trim().length === 0) {
                     return errorResult("Error: 'query' must be a non-empty string.");
                 }
@@ -397,16 +401,44 @@ export function createServer(): McpServer {
                 if (roots.length === 0) {
                     return errorResult("Error: no project root found. Pass 'root' as an absolute project path or set LATENTCONTEXT_CODE_ROOT.");
                 }
-                const result = explore(await getCodeIndexes(roots), query, {
-                    mode, scope, contains,
-                    maxFiles: maxFiles ?? DEFAULT_EXPLORE_FILES,
-                    tokenBudget: tokenBudget ?? DEFAULT_EXPLORE_TOKENS,
+                const budget = tokenBudget ?? DEFAULT_EXPLORE_TOKENS;
+                const fileLimit = maxFiles ?? DEFAULT_EXPLORE_FILES;
+                const textMode = mode === "text" || mode === "files" || mode === "read";
+                if (contains && mode !== "edit") return errorResult("Use contains with edit mode.");
+                if (scope && mode !== "edit" && mode !== "text" && mode !== "files") return errorResult("Use scope with edit, files or text.");
+                if ((start_line || max_lines) && mode !== "read" && mode !== "text") return errorResult("Use line ranges with read or text.");
+                const result = textMode ? undefined : explore(await getCodeIndexes(roots), query, {
+                    mode, scope, contains, maxFiles: fileLimit, tokenBudget: budget,
                 });
-                return textResult(result.text, minimal ? undefined : {
+                let text = result?.text;
+                if (textMode || ((!mode || mode === "source") && !result?.symbols.length)) {
+                    const kind = textMode ? mode : "text";
+                    const lines: string[] = [];
+                    const limit = max_lines ?? (kind === "read" ? 80 : 40);
+                    let left = fileLimit;
+                    let limited = false;
+                    for (const dir of roots) {
+                        if (lines.length >= limit || !left) { limited = true; break; }
+                        const hits = await textInWorker(dir, {
+                            mode: kind, query, scope, budget, maxFiles: left, start: start_line ?? 1,
+                            maxLines: limit - lines.length, prefix: roots.length > 1 ? basename(dir) + "/" : "",
+                        });
+                        lines.push(...hits.lines);
+                        left -= hits.files;
+                        limited ||= hits.limited;
+                    }
+                    if (textMode || lines.length) {
+                        if (!lines.length) lines.push(kind === "read" ? "No readable lines at this path." : "No matches.");
+                        if (limited) lines.push("… limit reached");
+                        if (kind === "text") lines.unshift("Literal text matches (no call analysis)");
+                        text = bounded(lines.join("\n"), budget);
+                    }
+                }
+                return textResult(text!, minimal ? undefined : {
                     roots,
-                    indexedFiles: result.indexedFiles,
-                    indexedSymbols: result.indexedSymbols,
-                    symbols: result.symbols,
+                    indexedFiles: result?.indexedFiles ?? 0,
+                    indexedSymbols: result?.indexedSymbols ?? 0,
+                    symbols: result?.symbols ?? [],
                 });
             })
         );

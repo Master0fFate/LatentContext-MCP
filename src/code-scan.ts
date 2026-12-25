@@ -142,7 +142,7 @@ export function isPathIgnored(root: string, path: string): boolean {
     return false;
 }
 
-export function scanTree(root: string, start = "", maxFiles = Number.POSITIVE_INFINITY): ScanResult {
+export function scanTree(root: string, start = "", maxFiles = Number.POSITIVE_INFINITY, includeText = false): ScanResult {
     const files: ScanEntry[] = [];
     const dirs: string[] = [];
     const parent = start.includes("/") ? start.slice(0, start.lastIndexOf("/")) : "";
@@ -170,7 +170,7 @@ export function scanTree(root: string, start = "", maxFiles = Number.POSITIVE_IN
             const path = dir ? `${dir}/${name}` : name;
             if (entry.isDirectory()) {
                 if (!IGNORED_DIRS.has(name) && !isIgnored(chain, path, true)) stack.push({ dir: path, chain });
-            } else if (entry.isFile() && languageForPath(name) && !isIgnored(chain, path, false)) {
+            } else if (entry.isFile() && (includeText || languageForPath(name)) && !isIgnored(chain, path, false)) {
                 try {
                     const stats = statSync(join(absolute, name));
                     if (stats.size <= MAX_FILE_BYTES) files.push({ path, mtimeMs: stats.mtimeMs, size: stats.size });
