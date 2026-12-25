@@ -15,7 +15,6 @@ import {
     deleteEntity,
     deleteRelation,
     getDb,
-    saveDatabase,
     type EntityRow,
     type RelationRow,
 } from "./database.js";
@@ -265,11 +264,8 @@ export function removeEntity(entityLabel: string): boolean {
 export function deprecateRelation(relationId: string, newConfidence: number = 0.1): boolean {
     try {
         const db = getDb();
-        db.run(
-            "UPDATE relations SET confidence = ?, temporal_end = ? WHERE id = ?",
-            [newConfidence, new Date().toISOString(), relationId]
-        );
-        saveDatabase();
+        db.prepare("UPDATE relations SET confidence = ?, temporal_end = ? WHERE id = ?")
+            .run(newConfidence, new Date().toISOString(), relationId);
         return true;
     } catch {
         return false;

@@ -1,7 +1,11 @@
 import {
     getSummariesByTierAndSession,
     logAccess,
+    withDatabaseTransaction,
+    getSessionEmbeddings,
 } from "./database.js";
+import { deduplicate } from "./deduplicate.js";
+import { bufferToVector, cosineSimilarity, embed } from "./embeddings.js";
 import { countTokens, truncateToTokenBudget } from "./token-counter.js";
 import {
     getCurrentSessionWorkingMemoryEntries,
@@ -76,79 +80,20 @@ function querySimilarity(queryTerms: ReadonlySet<string>, contentTerms: Readonly
     return matches / queryTerms.size;
 }
 
-function indexTerms(index: number, termSet: ReadonlySet<string>, indexesByTerm: Map<string, Set<number>>): void {
-    for (const term of termSet) {
-        let indexes = indexesByTerm.get(term);
-        if (!indexes) {
-            indexes = new Set();
-            indexesByTerm.set(term, indexes);
-        }
-        indexes.add(index);
+// Bound retained text as well as entry count. Check content on every hit so
+// corrections, including same-millisecond updates, never reuse stale terms.
+const termCache = new Map<string, { content: string; terms: Set<string> }>();
+let cachedSession: string | null = null;
+
+function cachedTerms(id: string, content: string): Set<string> {
+    const cached = termCache.get(id);
+    if (cached?.content === content) return cached.terms;
+    const parsed = terms(content);
+    if (content.length <= 2048 && parsed.size <= 128) {
+        if (termCache.size >= 16384) termCache.delete(termCache.keys().next().value!);
+        termCache.set(id, { content, terms: parsed });
     }
-}
-
-function unindexTerms(index: number, termSet: ReadonlySet<string>, indexesByTerm: Map<string, Set<number>>): void {
-    for (const term of termSet) {
-        const indexes = indexesByTerm.get(term);
-        if (!indexes) continue;
-        indexes.delete(index);
-        if (indexes.size === 0) indexesByTerm.delete(term);
-    }
-}
-
-/**
- * Preserve first-match deduplication while avoiding comparisons between
- * candidates that share no term. Term sets are built once, rather than once
- * for every candidate pair.
- */
-function deduplicate(candidates: ContextCandidate[], threshold: number): ContextCandidate[] {
-    const result: ContextCandidate[] = [];
-    const indexesByTerm = new Map<string, Set<number>>();
-
-    for (const candidate of candidates) {
-        // At a zero threshold even disjoint (or empty) term sets are duplicates.
-        // Keep that configurable edge case identical to the original scan.
-        if (threshold <= 0 && result.length > 0) {
-            if (compareCandidates(candidate, result[0]) < 0) {
-                unindexTerms(0, result[0].termSet, indexesByTerm);
-                result[0] = candidate;
-                indexTerms(0, candidate.termSet, indexesByTerm);
-            }
-            continue;
-        }
-
-        // Count intersections directly from the inverted index. This avoids
-        // sorting candidate indexes and re-scanning candidate terms for every
-        // possible pair; a pair is evaluated only when it shares a term.
-        const intersectionsByIndex = new Map<number, number>();
-        for (const term of candidate.termSet) {
-            for (const index of indexesByTerm.get(term) ?? []) {
-                intersectionsByIndex.set(index, (intersectionsByIndex.get(index) ?? 0) + 1);
-            }
-        }
-
-        let duplicateIndex: number | undefined;
-        for (const [index, intersection] of intersectionsByIndex) {
-            const existing = result[index];
-            const similarity = intersection / (candidate.termSet.size + existing.termSet.size - intersection);
-            if (similarity >= threshold && (duplicateIndex === undefined || index < duplicateIndex)) {
-                // The prior linear scan used the first duplicate, not the
-                // highest-scoring one, so retain that observable behavior.
-                duplicateIndex = index;
-            }
-        }
-
-        if (duplicateIndex === undefined) {
-            const index = result.length;
-            result.push(candidate);
-            indexTerms(index, candidate.termSet, indexesByTerm);
-        } else if (compareCandidates(candidate, result[duplicateIndex]) < 0) {
-            unindexTerms(duplicateIndex, result[duplicateIndex].termSet, indexesByTerm);
-            result[duplicateIndex] = candidate;
-            indexTerms(duplicateIndex, candidate.termSet, indexesByTerm);
-        }
-    }
-    return result;
+    return parsed;
 }
 
 /** Higher query relevance always wins; remaining criteria break ties predictably. */
@@ -222,7 +167,7 @@ function isEligible(candidate: ContextCandidate, filters?: RetrievalFilters): bo
 }
 
 function fromWorkingEntry(entry: WorkingMemoryEntry, queryTerms: ReadonlySet<string>): ContextCandidate {
-    const termSet = terms(entry.content);
+    const termSet = cachedTerms(entry.id, entry.content);
     return {
         id: entry.id,
         content: entry.content,
@@ -294,7 +239,8 @@ function estimateContextTokens(
 export async function assembleContext(
     query: string,
     tokenBudget?: number,
-    filters?: RetrievalFilters
+    filters?: RetrievalFilters,
+    mode: "lexical" | "hybrid" = "lexical"
 ): Promise<AssembledContext> {
     if (tokenBudget !== undefined && (!Number.isInteger(tokenBudget) || tokenBudget <= 0)) {
         throw new Error("token budget must be a positive integer.");
@@ -303,6 +249,15 @@ export async function assembleContext(
 
     const budget = tokenBudget ?? getConfig().tokenBudgets.defaultRetrieveBudget;
     const sessionId = getCurrentSessionIdOrNull();
+    const queryVector = mode === "hybrid" && sessionId && getConfig().embedding.provider !== "none"
+        ? await embed(query) : undefined;
+    if (getCurrentSessionIdOrNull() !== sessionId) {
+        throw new Error("Session changed during retrieval. Retry in the active session.");
+    }
+    if (cachedSession !== sessionId) {
+        termCache.clear();
+        cachedSession = sessionId;
+    }
     const emptyText = "No memories stored in this session yet. This is a fresh session — use memory_store to save important information as you go.";
     const emptyContext = () => truncateToTokenBudget(emptyText, budget);
 
@@ -328,9 +283,9 @@ export async function assembleContext(
         if (isEligible(candidate, filters)) candidates.push(candidate);
     }
 
-    for (const summary of getSummariesByTierAndSession(1, sessionId)) {
+    for (const summary of getSummariesByTierAndSession(1, sessionId, filters)) {
         const metadata = parseMetadata(summary.metadata);
-        const termSet = terms(summary.content);
+        const termSet = cachedTerms(summary.id, summary.content);
         const candidate: ContextCandidate = {
             id: summary.id,
             content: summary.content,
@@ -349,9 +304,21 @@ export async function assembleContext(
         if (isEligible(candidate, filters)) candidates.push(candidate);
     }
 
+    if (queryVector?.some(value => value !== 0)) {
+        const byId = new Map(candidates.map(candidate => [candidate.id, candidate]));
+        const weight = Math.max(0, Math.min(1, getConfig().ranking.semanticWeight));
+        for (const candidate of candidates) candidate.similarity *= 1 - weight;
+        for (const row of getSessionEmbeddings(sessionId, queryVector.length)) {
+            const candidate = byId.get(row.source_id);
+            if (!candidate || row.embedding.byteLength !== queryVector.length * 4) continue;
+            const semantic = cosineSimilarity(queryVector, bufferToVector(row.embedding));
+            candidate.similarity += weight * Math.max(0, semantic);
+            byId.delete(row.source_id);
+        }
+    }
     const ranked = deduplicate(
         candidates,
-        getConfig().ranking.dedupSimilarityThreshold
+        getConfig().ranking.dedupSimilarityThreshold, compareCandidates
     ).sort(compareCandidates);
     const selected: ContextCandidate[] = [];
     const sourceCounts: Record<string, number> = {};
@@ -363,7 +330,12 @@ export async function assembleContext(
     // Counting a progressively larger rendered string for every candidate is
     // quadratic in its total text size. Pack from cached content token counts,
     // then verify the exact final payload before recording any access.
+    // With unchanged counts, adding an item from the same source costs
+    // exactly the same framing tokens. Reuse that estimate after a rejection.
+    const framing = new Map<string, number>();
     for (const candidate of ranked) {
+        const overhead = framing.get(candidate.source);
+        if (overhead !== undefined && overhead + candidate.tokenCount > budget) continue;
         const nextCounts = {
             ...sourceCounts,
             [candidate.source]: (sourceCounts[candidate.source] || 0) + 1,
@@ -372,10 +344,14 @@ export async function assembleContext(
             ...sourceTokenTotals,
             [candidate.source]: sourceTokenTotals[candidate.source] + candidate.tokenCount,
         };
-        if (estimateContextTokens(sessionId, nextCounts, nextTokenTotals) <= budget) {
+        const estimate = estimateContextTokens(sessionId, nextCounts, nextTokenTotals);
+        if (estimate <= budget) {
+            framing.clear();
             selected.push(candidate);
             sourceCounts[candidate.source] = nextCounts[candidate.source];
             sourceTokenTotals[candidate.source] = nextTokenTotals[candidate.source];
+        } else {
+            framing.set(candidate.source, estimate - candidate.tokenCount);
         }
     }
 
@@ -393,8 +369,10 @@ export async function assembleContext(
             : emptyContext();
         totalTokens = rendered.tokens || countTokens(rendered.text);
     }
-    for (const candidate of selected) {
-        logAccess(candidate.id, candidate.source);
+    if (selected.length) {
+        withDatabaseTransaction(() => {
+            for (const candidate of selected) logAccess(candidate.id, candidate.source);
+        });
     }
     return {
         text: rendered.text,

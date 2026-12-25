@@ -99,6 +99,7 @@ const retrievalFiltersSchema = z.object({
 }).strict();
 
 const retrieveInputSchema = z.object({
+    mode: z.enum(["lexical", "hybrid"]).optional().describe("Default lexical. Hybrid also scores local embeddings."),
     query: z.string().min(1).describe("Search query."),
     token_budget: z.number().int().min(1).optional().describe("Maximum response tokens."),
     filters: retrievalFiltersSchema.optional().describe("Optional retrieval filters."),
@@ -456,14 +457,14 @@ export function createServer(): McpServer {
             outputSchema: retrieveOutputSchema,
             annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
         },
-        guarded("memory_retrieve", retrieveInputSchema, async ({ query, token_budget: tokenBudget, filters: rawFilters }) => {
+        guarded("memory_retrieve", retrieveInputSchema, async ({ query, mode, token_budget: tokenBudget, filters: rawFilters }) => {
             if (query.trim().length === 0) {
                 return errorResult("Error: 'query' must be a non-empty string.");
             }
             const parsedFilters = parseRetrievalFilters(rawFilters);
             if (parsedFilters.error) return errorResult(parsedFilters.error);
 
-            const result = await assembleContext(query, tokenBudget, parsedFilters.filters);
+            const result = await assembleContext(query, tokenBudget, parsedFilters.filters, mode);
             return textResult(result.text, {
                 sessionId: result.sessionId,
                 totalTokens: result.totalTokens,

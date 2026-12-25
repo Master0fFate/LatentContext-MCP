@@ -9,7 +9,6 @@ import {
 } from "./database.js";
 import {
     embed,
-    cosineSimilarity,
     vectorToBuffer,
     bufferToVector,
 } from "./embeddings.js";
@@ -57,6 +56,7 @@ interface CachedVector {
     sourceType: string;
     contentPreview: string;
     embedding: number[];
+    norm: number;
     confidence: number;
     metadata: Record<string, unknown>;
     createdAt: string;
@@ -73,20 +73,30 @@ function loadVectorCache(): CachedVector[] {
     if (_vectorCache && !_cacheStale && _cacheDatabase === database) return _vectorCache;
 
     const rows = getAllVectors();
-    _vectorCache = rows.map((row) => ({
-        id: row.id,
-        sourceId: row.source_id,
-        sourceType: row.source_type,
-        contentPreview: row.content_preview,
-        embedding: bufferToVector(row.embedding),
-        confidence: row.confidence,
-        metadata: parseMetadata(row.metadata),
-        createdAt: row.created_at,
-    }));
+    _vectorCache = rows.map((row) => {
+        const embedding = bufferToVector(row.embedding);
+        return {
+            id: row.id,
+            sourceId: row.source_id,
+            sourceType: row.source_type,
+            contentPreview: row.content_preview,
+            embedding,
+            norm: magnitude(embedding),
+            confidence: row.confidence,
+            metadata: parseMetadata(row.metadata),
+            createdAt: row.created_at,
+        };
+    });
     _cacheDatabase = database;
     _cacheStale = false;
 
     return _vectorCache;
+}
+
+function magnitude(values: number[]): number {
+    let squares = 0;
+    for (const value of values) squares += value * value;
+    return Math.sqrt(squares);
 }
 
 function invalidateCache(): void {
@@ -210,7 +220,10 @@ export function searchVectorsByEmbedding(
 ): VectorSearchResult[] {
     const cache = loadVectorCache();
 
-    // Compute similarities and apply filters
+    const queryNorm = magnitude(queryEmbedding);
+    // Keep a small, stable top K for normal requests. Full sorting is cheaper
+    // than repeated array shifts when a caller wants most of the store.
+    const bounded = Number.isInteger(topK) && topK > 0 && topK <= 100;
     const scored: VectorSearchResult[] = [];
 
     for (const vec of cache) {
@@ -240,9 +253,18 @@ export function searchVectorsByEmbedding(
             }
         }
 
-        const similarity = cosineSimilarity(queryEmbedding, vec.embedding);
-
-        scored.push({
+        let similarity = 0;
+        if (vec.norm && queryNorm && queryEmbedding.length === vec.embedding.length) {
+            let dot = 0;
+            for (let i = 0; i < queryEmbedding.length; i++) dot += queryEmbedding[i] * vec.embedding[i];
+            similarity = dot / (queryNorm * vec.norm);
+        }
+        let position = scored.length;
+        if (bounded) {
+            if (position === topK && scored[position - 1].similarity >= similarity) continue;
+            while (position && scored[position - 1].similarity < similarity) position--;
+        }
+        scored.splice(position, 0, {
             id: vec.id,
             sourceId: vec.sourceId,
             sourceType: vec.sourceType,
@@ -252,7 +274,9 @@ export function searchVectorsByEmbedding(
             metadata: vec.metadata,
             createdAt: vec.createdAt,
         });
+        if (bounded && scored.length > topK) scored.pop();
     }
+    if (bounded) return scored;
 
     // Sort by similarity descending and return top K
     scored.sort((a, b) => b.similarity - a.similarity);

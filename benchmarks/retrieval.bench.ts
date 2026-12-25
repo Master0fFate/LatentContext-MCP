@@ -36,54 +36,6 @@ function entry(index: number): string {
     return `${topic}: checkpoint-${index}; owner-${index}; verification-${index}.`;
 }
 
-function terms(text: string): Set<string> {
-    return new Set(
-        text.toLocaleLowerCase().match(/[\p{L}\p{N}_-]+/gu)?.filter((term) => term.length > 1) ?? []
-    );
-}
-
-/**
- * Compare the legacy all-pairs candidate scan with the inverted-index path.
- * This is deterministic evidence rather than a noisy wall-clock comparison:
- * the old path constructs two term sets and evaluates similarity per pair;
- * the current path constructs one set per candidate and evaluates only pairs
- * that share a term.
- */
-function deduplicationWork(contents: string[]): {
-    legacyPairChecks: number;
-    legacyTermSetConstructions: number;
-    indexedPairChecks: number;
-    indexedTermSetConstructions: number;
-} {
-    const indexesByTerm = new Map<string, Set<number>>();
-    let indexedPairChecks = 0;
-
-    for (let index = 0; index < contents.length; index++) {
-        const termSet = terms(contents[index]);
-        const possiblePairs = new Set<number>();
-        for (const term of termSet) {
-            for (const previousIndex of indexesByTerm.get(term) ?? []) possiblePairs.add(previousIndex);
-        }
-        indexedPairChecks += possiblePairs.size;
-        for (const term of termSet) {
-            let indexes = indexesByTerm.get(term);
-            if (!indexes) {
-                indexes = new Set();
-                indexesByTerm.set(term, indexes);
-            }
-            indexes.add(index);
-        }
-    }
-
-    const legacyPairChecks = (contents.length * (contents.length - 1)) / 2;
-    return {
-        legacyPairChecks,
-        legacyTermSetConstructions: legacyPairChecks * 2,
-        indexedPairChecks,
-        indexedTermSetConstructions: contents.length,
-    };
-}
-
 function percentile(values: number[], percentileValue: number): number {
     const sorted = [...values].sort((a, b) => a - b);
     return sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * percentileValue))];
@@ -125,10 +77,6 @@ try {
     }
 
     const meanMs = durationsMs.reduce((sum, value) => sum + value, 0) / durationsMs.length;
-    const work = deduplicationWork(workload);
-    const pairReductionPercent = work.legacyPairChecks === 0
-        ? 0
-        : (1 - work.indexedPairChecks / work.legacyPairChecks) * 100;
     console.log(JSON.stringify({
         benchmark: "session-isolated-retrieval",
         entries: entryCount,
@@ -137,10 +85,6 @@ try {
         runs,
         meanMs: Number(meanMs.toFixed(2)),
         p95Ms: Number(percentile(durationsMs, 0.95).toFixed(2)),
-        deduplicationWork: {
-            ...work,
-            pairReductionPercent: Number(pairReductionPercent.toFixed(2)),
-        },
     }));
 } finally {
     endCurrentSession();

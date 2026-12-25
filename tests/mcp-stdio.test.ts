@@ -263,6 +263,7 @@ test("MCP stdio discovery and session memory workflow remain JSON-RPC-safe", asy
                 name: "memory_retrieve",
                 arguments: {
                     query: "release workflow JSON-RPC",
+                    mode: "hybrid",
                     token_budget: 1_000,
                     // A real leap-day UTC timestamp must pass the public
                     // boundary (unlike the invalid February 30 case above).

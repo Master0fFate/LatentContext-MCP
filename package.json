@@ -1,6 +1,6 @@
 {
     "name": "latentcontext-mcp",
-    "version": "3.0.0",
+    "version": "4.0.0",
     "description": "LatentContext MCP Server: session-isolated memory, a knowledge graph, a live code index with call graphs, and stateful code review for MCP hosts",
     "type": "module",
     "main": "dist/index.js",
@@ -26,10 +26,12 @@
         "audit:production": "npm audit --omit=dev --audit-level=moderate",
         "benchmark:retrieval": "node --import tsx benchmarks/retrieval.bench.ts",
         "prepack": "npm run build",
-        "prepublishOnly": "npm run check && npm audit --audit-level=low"
+        "prepublishOnly": "npm run check && npm audit --audit-level=low",
+        "benchmark:scale": "node --import tsx benchmarks/scale.bench.ts",
+        "benchmark:model": "node --import tsx benchmarks/model.bench.ts"
     },
     "engines": {
-        "node": ">=20"
+        "node": ">=22.13.0"
     },
     "repository": {
         "type": "git",
@@ -65,12 +67,10 @@
         "@modelcontextprotocol/sdk": "^1.32.1",
         "@vscode/tree-sitter-wasm": "^0.3.1",
         "js-tiktoken": "^1.0.21",
-        "sql.js": "^1.14.2",
         "zod": "^4.6.5"
     },
     "devDependencies": {
         "@types/node": "^22.20.5",
-        "@types/sql.js": "^1.4.11",
         "tsx": "^4.23.15",
         "typescript": "^7.0.2"
     }

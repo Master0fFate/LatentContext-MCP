@@ -1,11 +1,7 @@
-import initSqlJs from "sql.js";
-import { readFileSync, writeFileSync, existsSync, renameSync } from "node:fs";
-import { join, dirname } from "node:path";
-import { createRequire } from "node:module";
+import type { DatabaseSync, StatementSync } from "node:sqlite";
+import { join } from "node:path";
 import { ensureDataDir, getConfig } from "./config.js";
 
-type SqlJsDatabase = initSqlJs.Database;
-/** Values sql.js can bind to a prepared statement. */
 export type SqlParam = number | string | Uint8Array | null;
 
 // ---------------------------------------------------------------------------
@@ -197,6 +193,11 @@ CREATE TABLE IF NOT EXISTS review_chunks (
 );
 `;
 
+// Match the retrieval defaults for malformed or legacy metadata.
+const CONFIDENCE = `CASE WHEN json_valid(metadata) THEN
+    CASE WHEN json_type(metadata, '$.confidence') IN ('real','integer')
+         THEN json_extract(metadata, '$.confidence') ELSE 1 END ELSE 1 END`;
+
 const INDEXES_SQL = `
 CREATE INDEX IF NOT EXISTS idx_entities_label ON entities(label);
 CREATE INDEX IF NOT EXISTS idx_entities_type ON entities(entity_type);
@@ -205,6 +206,8 @@ CREATE INDEX IF NOT EXISTS idx_relations_object ON relations(object_id);
 CREATE INDEX IF NOT EXISTS idx_relations_predicate ON relations(predicate);
 CREATE INDEX IF NOT EXISTS idx_summaries_tier ON summaries(tier);
 CREATE INDEX IF NOT EXISTS idx_summaries_session ON summaries(session_id);
+CREATE INDEX IF NOT EXISTS idx_session_time ON summaries(session_id, tier, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_session_confidence ON summaries(session_id, tier, ${CONFIDENCE});
 CREATE INDEX IF NOT EXISTS idx_vectors_source ON vectors(source_id);
 CREATE INDEX IF NOT EXISTS idx_vectors_source_type ON vectors(source_type);
 CREATE INDEX IF NOT EXISTS idx_access_log_memory ON access_log(memory_id);
@@ -217,190 +220,80 @@ CREATE INDEX IF NOT EXISTS idx_review_chunks_step ON review_chunks(review_id, st
 // Database singleton
 // ---------------------------------------------------------------------------
 
-let _db: SqlJsDatabase | null = null;
-let _dbPath: string = "";
-let _transactionDepth = 0;
+let database: DatabaseSync | undefined;
+let transactionDepth = 0;
+const statements = new Map<string, StatementSync>();
 
-/**
- * Initialize the database. Must be called before any operations.
- * Explicitly locates the sql.js WASM binary to avoid resolution issues
- * on Windows when spawned as a child process.
- */
-export async function initDatabase(): Promise<SqlJsDatabase> {
-    if (_db) return _db;
-
-    const config = getConfig();
-    const dataDir = config.storage.dataDir;
-
+export async function initDatabase(): Promise<DatabaseSync> {
+    // Defer Node's experimental SQLite diagnostic until stdio capture is active.
+    const { DatabaseSync } = await import("node:sqlite");
+    if (database) return database;
+    const { dataDir, sqliteFile } = getConfig().storage;
     ensureDataDir(dataDir);
-
-    _dbPath = join(dataDir, config.storage.sqliteFile);
-
-    // Locate the sql.js WASM binary explicitly.
-    // When spawned as an MCP subprocess, the CWD may not be the package directory,
-    // causing sql.js to fail to find its own WASM file.
-    let wasmPath: string | undefined;
+    const db = new DatabaseSync(join(dataDir, sqliteFile));
     try {
-        const require = createRequire(import.meta.url);
-        const sqlJsPath = require.resolve("sql.js");
-        const sqlJsDir = dirname(sqlJsPath);
-        const candidatePath = join(sqlJsDir, "sql-wasm.wasm");
-        if (existsSync(candidatePath)) {
-            wasmPath = candidatePath;
-        }
-    } catch {
-        // Fallback: let sql.js find its own WASM file
+        db.exec("PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;");
+        db.exec(`BEGIN IMMEDIATE; ${SCHEMA_SQL} ${INDEXES_SQL} COMMIT;`);
+        database = db;
+        return db;
+    } catch (error) {
+        db.close();
+        throw error;
     }
-
-    const SQL = await initSqlJs(wasmPath ? { locateFile: () => wasmPath } : {});
-
-    // Load existing database or create new one
-    if (existsSync(_dbPath)) {
-        const fileBuffer = readFileSync(_dbPath);
-        _db = new SQL.Database(fileBuffer);
-    } else {
-        _db = new SQL.Database();
-    }
-
-    // Run schema migration
-    _db.run(SCHEMA_SQL);
-    _db.run(INDEXES_SQL);
-
-    // Schema creation/migration is acknowledged only after it is durable.
-    saveDatabaseSync();
-
-    return _db;
 }
 
-/**
- * Get the database instance (must call initDatabase first).
- */
-export function getDb(): SqlJsDatabase {
-    if (!_db) {
-        throw new Error("Database not initialized. Call initDatabase() first.");
-    }
-    return _db;
+export function getDb(): DatabaseSync {
+    if (!database) throw new Error("Database not initialized. Call initDatabase() first.");
+    return database;
 }
 
-/**
- * Persist the complete sql.js image atomically. sql.js keeps mutations in
- * memory, so a successful tool response must not rely on a later timer to
- * make its state durable. Write a sibling temporary file then rename it so a
- * crash cannot leave a partially-written database at the canonical path.
- */
-export function saveDatabaseSync(): void {
-    if (!_db || !_dbPath) return;
-    const temporaryPath = `${_dbPath}.${process.pid}.tmp`;
-    const data = _db.export();
-    writeFileSync(temporaryPath, Buffer.from(data));
-    renameSync(temporaryPath, _dbPath);
-}
-
-/**
- * Compatibility entry point for callers that explicitly request a save.
- * Persistence errors deliberately propagate instead of being silently lost.
- */
-export function saveDatabase(): void {
-    if (_transactionDepth > 0) return;
-    saveDatabaseSync();
-}
-
-/**
- * Group synchronous SQL mutations into one durable checkpoint. Nested calls
- * share the outer transaction and only export the WASM database once.
- */
+/** All nested operations share the outer atomic commit. */
 export function withDatabaseTransaction<T>(operation: () => T): T {
     const db = getDb();
-    const isOuterTransaction = _transactionDepth === 0;
-    if (isOuterTransaction) db.run("BEGIN");
-    _transactionDepth++;
-
-    let result: T;
+    if (transactionDepth) return operation();
+    db.exec("BEGIN IMMEDIATE");
+    transactionDepth++;
     try {
-        result = operation();
+        const result = operation();
+        db.exec("COMMIT");
+        return result;
     } catch (error) {
-        _transactionDepth--;
-        if (isOuterTransaction) {
-            try {
-                db.run("ROLLBACK");
-            } catch {
-                // Preserve the original mutation error.
-            }
+        try {
+            db.exec("ROLLBACK");
+        } catch {
+            // SQLite may have rolled back automatically. Preserve the first error.
         }
         throw error;
-    }
-
-    _transactionDepth--;
-    if (!isOuterTransaction) return result;
-
-    let committed = false;
-    try {
-        db.run("COMMIT");
-        committed = true;
-        saveDatabaseSync();
-    } catch (error) {
-        if (!committed) {
-            try {
-                db.run("ROLLBACK");
-            } catch {
-                // Preserve the commit error.
-            }
-        }
-        // A checkpoint error after COMMIT is deliberately observable. The
-        // in-memory database stays open so closeDatabase can retry its flush.
-        throw error;
-    }
-    return result;
-}
-
-/**
- * Close the database.
- */
-export function closeDatabase(): void {
-    if (!_db) return;
-
-    let saveError: unknown;
-    try {
-        saveDatabaseSync();
-    } catch (error) {
-        saveError = error;
     } finally {
-        _db.close();
-        _db = null;
-        _dbPath = "";
-        _transactionDepth = 0;
+        transactionDepth--;
     }
-    if (saveError) throw saveError;
 }
 
-// ---------------------------------------------------------------------------
-// Helper: run a query and return typed rows
-// ---------------------------------------------------------------------------
+export function closeDatabase(): void {
+    statements.clear();
+    database?.close();
+    database = undefined;
+}
+
+function statement(sql: string): StatementSync {
+    let stmt = statements.get(sql);
+    if (!stmt) {
+        stmt = getDb().prepare(sql);
+        statements.set(sql, stmt);
+    }
+    return stmt;
+}
 
 function queryAll<T>(sql: string, params: SqlParam[] = []): T[] {
-    const db = getDb();
-    const stmt = db.prepare(sql);
-    try {
-        if (params.length > 0) stmt.bind(params);
-        const results: T[] = [];
-        while (stmt.step()) {
-            results.push(stmt.getAsObject() as unknown as T);
-        }
-        return results;
-    } finally {
-        stmt.free();
-    }
+    return statement(sql).all(...params) as T[];
 }
 
 function queryOne<T>(sql: string, params: SqlParam[] = []): T | undefined {
-    const results = queryAll<T>(sql, params);
-    return results.length > 0 ? results[0] : undefined;
+    return statement(sql).get(...params) as T | undefined;
 }
 
 function runSql(sql: string, params: SqlParam[] = []): void {
-    const db = getDb();
-    db.run(sql, params);
-    if (_transactionDepth === 0) saveDatabaseSync();
+    statement(sql).run(...params);
 }
 
 function now(): string {
@@ -551,7 +444,7 @@ export function upsertRelation(
         );
     }
 
-    // Insert or replace (using DELETE + INSERT pattern for sql.js)
+    // Insert or replace
     runSql("DELETE FROM relations WHERE id = ?", [id]);
     runSql(
         `INSERT INTO relations (id, subject_id, predicate, object_id, properties, temporal_start, temporal_end, confidence, source_summary_id)
@@ -659,11 +552,40 @@ export function getSummariesByTier(tier: number): SummaryRow[] {
     );
 }
 
-export function getSummariesByTierAndSession(tier: number, sessionId: string): SummaryRow[] {
-    return queryAll<SummaryRow>(
-        "SELECT * FROM summaries WHERE tier = ? AND session_id = ? ORDER BY created_at DESC",
-        [tier, sessionId]
-    );
+export function getSummariesByTierAndSession(
+    tier: number, sessionId: string,
+    filters?: { after?: string; before?: string; minConfidence?: number; sourceTypes?: string[] }
+): SummaryRow[] {
+    const params: SqlParam[] = [sessionId, tier];
+    let sql = "SELECT * FROM summaries WHERE session_id = ? AND tier = ?";
+    // All persisted timestamps use Date.toISOString(). Normalize query offsets too.
+    if (filters?.after) {
+        sql += " AND created_at >= ?";
+        params.push(new Date(filters.after).toISOString());
+    }
+    if (filters?.before) {
+        sql += " AND created_at <= ?";
+        params.push(new Date(filters.before).toISOString());
+    }
+    if (filters?.minConfidence !== undefined) {
+        sql += ` AND ${CONFIDENCE} >= ?`;
+        params.push(filters.minConfidence);
+    }
+    if (filters?.sourceTypes) {
+        sql += ` AND CASE WHEN json_extract(CASE WHEN json_valid(metadata) THEN metadata ELSE '{}' END, '$.type')
+            IN ('summary','event','core','preference','fact')
+            THEN json_extract(metadata, '$.type') ELSE 'summary' END IN (SELECT value FROM json_each(?))`;
+        params.push(JSON.stringify(filters.sourceTypes));
+    }
+    return queryAll<SummaryRow>(sql + " ORDER BY created_at DESC, rowid ASC", params);
+}
+
+/** Scope vectors by their source row, including legacy rows without session metadata. */
+export function getSessionEmbeddings(sessionId: string, dimensions: number) {
+    return statement(`SELECT v.source_id, v.embedding FROM summaries s
+        JOIN vectors v ON v.source_id = s.id
+        WHERE s.session_id = ? AND s.tier IN (0, 1) AND v.dimensions = ?`)
+        .iterate(sessionId, dimensions) as Iterable<{ source_id: string; embedding: Uint8Array }>;
 }
 
 export function getSummariesByTierExcludingSession(tier: number, sessionId: string): SummaryRow[] {
@@ -712,10 +634,8 @@ export function getTotalSummaryTokens(): number {
 
 export function insertVector(vector: Omit<VectorRow, "created_at">): void {
     const ts = now();
-    // Delete existing if same id (upsert semantics)
-    runSql("DELETE FROM vectors WHERE id = ?", [vector.id]);
     runSql(
-        `INSERT INTO vectors (id, source_id, source_type, content_preview, embedding, dimensions, metadata, created_at, confidence)
+        `INSERT OR REPLACE INTO vectors (id, source_id, source_type, content_preview, embedding, dimensions, metadata, created_at, confidence)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
             vector.id,
