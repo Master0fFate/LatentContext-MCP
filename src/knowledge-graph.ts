@@ -264,7 +264,7 @@ export function removeEntity(entityLabel: string): boolean {
 export function deprecateRelation(relationId: string, newConfidence: number = 0.1): boolean {
     try {
         const db = getDb();
-        db.prepare("UPDATE relations SET confidence = ?, temporal_end = ? WHERE id = ?")
+        db.query("UPDATE relations SET confidence = ?, temporal_end = ? WHERE id = ?")
             .run(newConfidence, new Date().toISOString(), relationId);
         return true;
     } catch {

@@ -235,7 +235,7 @@ export async function initDatabase(): Promise<Database> {
         database = db;
         return db;
     } catch (error) {
-        db.close();
+        db.close(true);
         throw error;
     }
 }
@@ -269,7 +269,8 @@ export function withDatabaseTransaction<T>(operation: () => T): T {
 
 export function closeDatabase(): void {
     statements.clear();
-    database?.close();
+    // Finalize all outstanding Bun statements now so Windows releases the WAL files.
+    database?.close(true);
     database = undefined;
 }
 

@@ -431,13 +431,14 @@ export function createServer(): McpServer {
             }
 
             const result = await storeMemory(content, memoryType, confidence, entities);
+            const vectorIndexed = result.vectorId !== null && isEmbeddingReady() && !getEmbeddingError();
             const lines = [
                 `Stored as ${result.memoryType} (Tier ${result.tier})`,
                 `ID: ${result.memoryId}`,
                 result.sessionId ? `Session: ${result.sessionId.substring(0, 8)}` : null,
                 result.factsStored > 0 ? `Facts stored: ${result.factsStored}` : null,
                 result.entitiesCreated.length > 0 ? `Entities: ${result.entitiesCreated.join(", ")}` : null,
-                result.vectorId ? "Vector indexed" : null,
+                vectorIndexed ? "Vector indexed" : null,
             ].filter((line): line is string => line !== null);
 
             return textResult(lines.join("\n"), {
@@ -447,7 +448,7 @@ export function createServer(): McpServer {
                 sessionId: result.sessionId,
                 factsStored: result.factsStored,
                 entitiesCreated: result.entitiesCreated,
-                vectorIndexed: result.vectorId !== null,
+                vectorIndexed,
             });
         })
     );
