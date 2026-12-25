@@ -1,0 +1,96 @@
+name: Package ready-to-run LatentContext v4 downloads
+on:
+  push:
+    branches: [release-assets-v4]
+    paths: [.github/workflows/portable.yml]
+permissions:
+  contents: read
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: linux-x64
+          - os: windows-latest
+            target: win32-x64
+          - os: macos-latest
+            target: darwin-arm64
+    runs-on: ${{ matrix.os }}
+    env:
+      ONNXRUNTIME_NODE_INSTALL_CUDA: skip
+      TARGET: ${{ matrix.target }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 48b10561de604590903f5ed5d0e1313562e36b58
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Fetch and verify the compiled server
+        run: |
+          node -e "require('assert').equal(process.platform+'-'+process.arch, process.env.TARGET)"
+          gh release download v4.0.0 --repo Master0fFate/LatentContext-MCP -p latentcontext-mcp-4.0.0.tgz
+          python -c "from hashlib import sha256; assert sha256(open('latentcontext-mcp-4.0.0.tgz','rb').read()).hexdigest() == 'a43b290a954f962c24102a4311b332c3140379bfda2c2f224ada2a7c0b2f9cfb'"
+          tar -xzf latentcontext-mcp-4.0.0.tgz
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Install locked runtime dependencies
+        run: |
+          cp package-lock.json package/
+          cd package
+          npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+      - name: Package dependencies for this platform
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import os, zipfile
+          target = os.environ["TARGET"]
+          root = Path("package")
+          (root / "README.md").write_text("# LatentContext 4.0.0\n\nRequires Node.js 22.13 or later. Extract this folder. Configure your MCP host with command node and one argument, the absolute path to dist/index.js. Runtime dependencies are included.\n\nhttps://github.com/Master0fFate/LatentContext-MCP#host-setup\n")
+          with zipfile.ZipFile("latentcontext-4.0.0-"+target+".zip","w",zipfile.ZIP_DEFLATED,compresslevel=3) as z:
+              for file in root.rglob("*"):
+                  if not file.is_file() or ".bin" in file.parts or file.name == ".package-lock.json": continue
+                  if "napi-v6" in file.parts and "onnxruntime-node" in file.parts:
+                      i=file.parts.index("napi-v6")
+                      if "-".join(file.parts[i+1:i+3]) != target: continue
+                  z.write(file, "LatentContext/"+file.relative_to(root).as_posix())
+          PY
+      - name: Test the extracted server
+        run: |
+          python -m zipfile -e latentcontext-4.0.0-*.zip unpacked
+          cd unpacked/LatentContext
+          node --input-type=module <<'JS'
+          import assert from "node:assert/strict";
+          import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+          import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+          await import("@huggingface/transformers");
+          const client = new Client({name:"release-test",version:"1"});
+          try {
+            await client.connect(new StdioClientTransport({command:process.execPath,args:["dist/index.js"],env:{LATENTCONTEXT_HIDE_CONSOLE:"0",LATENTCONTEXT_CODE_INDEX:"0"}}));
+            assert.equal(client.getServerVersion().version,"4.0.0");
+            assert.ok((await client.listTools()).tools.some(t=>t.name==="memory_retrieve"));
+          } finally { await client.close(); }
+          JS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.target }}
+          path: latentcontext-4.0.0-*.zip
+          retention-days: 1
+  upload:
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - run: gh release upload v4.0.0 latentcontext-4.0.0-*.zip --repo Master0fFate/LatentContext-MCP
+        env:
+          GH_TOKEN: ${{ github.token }}
