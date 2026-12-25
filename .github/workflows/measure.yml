@@ -1,7 +1,5 @@
 name: Benchmark patch
 on:
-  push:
-    branches: [v4.1.1-qa]
   workflow_dispatch:
 permissions:
   contents: read

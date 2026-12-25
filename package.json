@@ -13,7 +13,8 @@
         "benchmark:retrieval": "bun benchmarks/retrieval.bench.ts",
         "benchmark:scale": "bun benchmarks/scale.bench.ts",
         "benchmark:model": "bun benchmarks/model.bench.ts",
-        "benchmark:agents": "bun benchmarks/agents.bench.ts"
+        "benchmark:navigation": "bun benchmarks/agents.bench.ts",
+        "benchmark:agents": "bun benchmarks/tasks.bench.ts"
     },
     "repository": {
         "type": "git",

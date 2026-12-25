@@ -36,3 +36,11 @@ test("shared vocabulary does not trigger an all-pairs scan on 10k distinct notes
     assert.equal(deduplicate(items, 0.85, () => 0, stats).length, items.length);
     assert.equal(stats.comparisons, 0);
 });
+
+test("singleton postings still find slot zero and follow replacement terms", () => {
+    const notes = [["red", "oak"], ["red", "oak", "leaf"], ["oak", "leaf"], ["red", "birch"]]
+        .map((terms, score) => ({termSet: new Set(terms), score}));
+    // The second note replaces the first at exactly 2/3 overlap. The next
+    // note must see 'leaf' and remove the previous slot's 'red' posting.
+    assert.deepEqual(deduplicate(notes, 2/3, (a,b) => b.score-a.score), [notes[2],notes[3]]);
+});

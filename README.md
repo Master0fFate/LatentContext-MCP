@@ -64,7 +64,7 @@ Everything runs in-process over stdio. No database server, no native build step,
 
 ## Quick start
 
-1. Download the [latest GitHub release](https://github.com/Master0fFate/LatentContext-MCP/releases/latest) for Windows x64, Linux x64 (glibc), or macOS on Apple Silicon. Choose the archive named `latentcontext-v4.1.0-…` for your platform.
+1. Download the [latest GitHub release](https://github.com/Master0fFate/LatentContext-MCP/releases/latest) for Windows x64, Linux x64 (glibc), or macOS on Apple Silicon. Choose the archive named `latentcontext-v4.1.1-…` for your platform.
 2. Extract `latentcontext` or `latentcontext.exe` to a permanent location. The archive includes the runtime. No separate package manager, Node.js or Bun installation is required.
 3. Set your MCP host's command to the absolute path and restart the host. On Windows, for example, use `C:/Tools/LatentContext/latentcontext.exe`.
 
@@ -79,6 +79,10 @@ Everything runs in-process over stdio. No database server, no native build step,
 ```
 
 The server communicates over standard input and output. Launch it through your host. For a terminal-only download check, compare the archive's SHA-256 digest with `SHA256SUMS` on the release page. Binaries do not have a publisher certificate or Apple notarization.
+
+### Upgrading from v4.1.0
+
+Stop the server and replace the executable. Keep your configuration and database. The symbol index rebuilds once. Local embeddings still require opt-in. The native CPU runtime needs a writable user cache on first use.
 
 ### Upgrading from v4.0
 
@@ -152,9 +156,19 @@ referencesTo ← impactOf src/code-explore.ts:212, explore src/code-explore.ts:3
 
 ### Performance
 
-![Latency and token usage across project sizes](benchmarks/navigation.svg)
+**The agent used 11.6% fewer total tokens and 20.2% less wall time** across 12 attempts per tool. A local Qwen3 4B agent searched production code in Express, Flask and Requests. It located the exact definition and all direct callers in **10/12 attempts with LatentContext** and **5/12 with ripgrep**.
 
-[Measurements, cold starts, limitations and reproduction steps](benchmarks/README.md)
+![Total model tokens and elapsed seconds per task, with exact-answer counts](benchmarks/tasks.svg)
+
+Each attempt includes tool startup, inference, and the final answer. These six tasks measure symbol navigation with one model. Both tools made mistakes. The time difference varied across repeated runs.
+
+#### How the index scales
+
+The chart below measures the tools alone. At 4,096 generated files a warm caller lookup took 0.52 ms, compared with 15.87 ms for a fresh ripgrep process. The first lookup including indexing took 825 ms. Use text search for one-off literals and keep the server running for repeated symbol searches.
+
+![Warm latency, response tokens and first response with indexing by file count](benchmarks/navigation.svg)
+
+[Methods and version comparisons](benchmarks/README.md) · [Agent turns](benchmarks/task-results.jsonl) · [Navigation data](benchmarks/navigation-results.jsonl) · [Memory data](benchmarks/memory-results.jsonl)
 
 ### How it works
 
@@ -266,7 +280,7 @@ By default `memory_retrieve` ranks active-session notes by query term coverage. 
 { "query": "car maintenance", "mode": "hybrid", "token_budget": 500, "filters": { "min_confidence": 0.8 } }
 ```
 
-For semantic search, set `"embedding": {"provider":"local"}` before storing notes. Hybrid mode uses `ranking.semanticWeight` (default 0.4). On first use the local provider fetches Xenova/all-MiniLM-L6-v2 tokenizer files and FP32 weights from Hugging Face into the data directory. To work offline, set `embedding.model` to an absolute directory containing `tokenizer.json`, `tokenizer_config.json` and `onnx/model.onnx`. Inference runs locally with ONNX Runtime WebAssembly. `memory_status` reports embedding availability. A disabled or unavailable model falls back to lexical retrieval. Notes stored without embeddings only contribute lexical matches. Use the same model for storage and retrieval.
+For semantic search, set `"embedding": {"provider":"local"}` before storing notes. Hybrid mode uses `ranking.semanticWeight` (default 0.4). On first use the local provider fetches Xenova/all-MiniLM-L6-v2 tokenizer files and FP32 weights from Hugging Face into the data directory. To work offline, set `embedding.model` to an absolute directory containing `tokenizer.json`, `tokenizer_config.json` and `onnx/model.onnx`. Inference runs locally on the CPU. The standalone build unpacks its embedded native ONNX Runtime into a versioned folder under `~/.cache/latentcontext/` on first use and verifies its contents before loading. `memory_status` reports embedding availability. A disabled or unavailable model falls back to lexical retrieval. Notes stored without embeddings only contribute lexical matches. Use the same model for storage and retrieval.
 
 Stored notes need at least 10 words; 25 or more are recommended. Working memory is isolated by session ID, and it is archived when a session changes or the server shuts down.
 

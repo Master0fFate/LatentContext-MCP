@@ -4,6 +4,13 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [4.1.1] - 2026-12-25
+
+- Skip impossible duplicate matches using an exact term overlap bound. Store single postings directly, reuse the ID collator and compare ISO timestamps directly.
+- Run local embeddings with the bundled CPU version of ONNX Runtime. Verify the extracted runtime before loading it. Test real FP32 MiniLM retrieval in each platform build.
+- Batch parser work in larger chunks, reuse the active grammar and avoid extra worker setup for smaller projects.
+- Publish agent transcripts, token totals, elapsed time, exact-answer checks and dark benchmark charts.
+
 ## [4.1.0] - 2026-12-25
 
 - Ship a Bun executable for Windows x64, Linux x64 and macOS arm64 with embedded language grammars, workers, review lenses and inference runtime.
@@ -167,6 +174,7 @@ release. Tool names and schemas from 2.x are unchanged.
 
 - Storage isolation and stdio hardening.
 
+[4.1.1]: https://github.com/Master0fFate/LatentContext-MCP/compare/v4.1.0...v4.1.1
 [4.1.0]: https://github.com/Master0fFate/LatentContext-MCP/compare/v4.0.0...v4.1.0
 [4.0.0]: https://github.com/Master0fFate/LatentContext-MCP/compare/v3.0.0...v4.0.0
 [3.0.0]: https://github.com/Master0fFate/LatentContext-MCP/compare/v2.2.0...v3.0.0
