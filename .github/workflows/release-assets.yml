@@ -19,7 +19,12 @@ jobs:
         with:
           node-version: 24.22.3
       - run: npm ci --no-audit
-      - run: npm pack
+      - name: Match original package file modes
+        run: |
+          umask 077
+          chmod 600 README.md LICENSE package.json
+          find grammars prompts -type f -exec chmod 600 {} +
+          npm pack
       - run: echo 'a43b290a954f962c24102a4311b332c3140379bfda2c2f224ada2a7c0b2f9cfb  latentcontext-mcp-4.0.0.tgz' | sha256sum --check
       - uses: actions/upload-artifact@v4
         with:
