@@ -6,7 +6,7 @@
 
 [![CI](https://github.com/Master0fFate/LatentContext-MCP/actions/workflows/ci.yml/badge.svg)](https://github.com/Master0fFate/LatentContext-MCP/actions/workflows/ci.yml)
 [![GitHub release](https://img.shields.io/github/v/release/Master0fFate/LatentContext-MCP)](https://github.com/Master0fFate/LatentContext-MCP/releases/latest)
-[![Node.js](https://img.shields.io/badge/Node.js-22.13%2B-339933)](https://nodejs.org)
+[![Bun](https://img.shields.io/badge/built_with-Bun_1.5-282723)](https://bun.sh/)
 [![license](https://img.shields.io/github/license/Master0fFate/LatentContext-MCP)](LICENSE)
 ![platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-informational)
 
@@ -31,7 +31,7 @@ LatentContext is a local [Model Context Protocol](https://modelcontextprotocol.i
 Everything runs in-process over stdio. No database server, no native build step, no API keys, and no child processes per tool call.
 
 > [!IMPORTANT]
-> **Version 4** uses native SQLite, batches access logs and adds optional hybrid retrieval. [Compare the benchmarks](benchmarks/README.md) or read the [upgrade instructions](#upgrading-from-v3).
+> **4.1 ships as a standalone executable.** The server includes Bun, SQLite, the parser, all 19 grammars and four review profiles. Use `code_explore` with `mode: "callers"` for a compact definition and call-site list. [See the benchmark results](benchmarks/README.md).
 
 ## Tools at a glance
 
@@ -54,7 +54,7 @@ Everything runs in-process over stdio. No database server, no native build step,
 | | |
 | --- | --- |
 | 🧭 **One-call code exploration** | `code_explore` takes symbol names, file names, or a plain question and returns line-numbered source, call paths, references, callees, and impact. |
-| ⚡ **Built for speed** | Parsing and scanning run on a worker-thread pool. Results live in in-memory indexes. A compact v8 snapshot makes restarts near-instant. |
+| ⚡ **Built for speed** | Parsing and scanning run on a worker-thread pool. Results live in in-memory indexes. A versioned snapshot lets the next process reuse unchanged files. |
 | 🔄 **Always current** | Native recursive watchers on Windows and macOS, per-directory watchers on Linux. Only changed files are re-parsed. |
 | 🪟 **Quiet on Windows** | Tool calls spawn no processes, so no console windows flash. Worker threads do all the heavy work. |
 | 🌍 **19 languages** | TypeScript, TSX, JavaScript, Python, Rust, Go, Java, C#, C, C++, Ruby, PHP, Kotlin, Scala, Lua, Zig, Elixir, Bash, PowerShell. |
@@ -64,21 +64,25 @@ Everything runs in-process over stdio. No database server, no native build step,
 
 ## Quick start
 
-1. Install [Node.js 22.13 or later](https://nodejs.org/).
-2. Open [GitHub Releases](https://github.com/Master0fFate/LatentContext-MCP/releases/latest) and download the **LatentContext ZIP** for your system. Choose `win32-x64` for Windows, `darwin-arm64` for Apple Silicon, or `linux-x64` for Linux with glibc. The automatically generated source archives omit the compiled server and dependencies.
-3. Extract the entire `LatentContext` folder somewhere permanent. The ZIP includes the runtime dependencies.
-4. Configure your MCP host with the absolute path to the extracted `dist/index.js`. For example, on Windows use `C:/Tools/LatentContext/dist/index.js`. Restart the host after saving.
+1. Download the [latest GitHub release](https://github.com/Master0fFate/LatentContext-MCP/releases/latest) for Windows x64, Linux x64 (glibc), or macOS on Apple Silicon. Choose the archive named `latentcontext-v4.1.0-…` for your platform.
+2. Extract `latentcontext` or `latentcontext.exe` to a permanent location. The archive includes the runtime. No separate package manager, Node.js or Bun installation is required.
+3. Set your MCP host's command to the absolute path and restart the host. On Windows, for example, use `C:/Tools/LatentContext/latentcontext.exe`.
 
 ```json
 {
   "mcpServers": {
     "latentcontext": {
-      "command": "node",
-      "args": ["/absolute/path/to/LatentContext/dist/index.js"]
+      "command": "/absolute/path/to/latentcontext"
     }
   }
 }
 ```
+
+The server communicates over standard input and output. Launch it through your host. For a terminal-only download check, compare the archive's SHA-256 digest with `SHA256SUMS` on the release page. Binaries do not have a publisher certificate or Apple notarization.
+
+### Upgrading from v4.0
+
+Stop the old server, back up your data directory and replace the old command and arguments with the executable path. The SQLite database stays in place. The code index rebuilds once. **Embeddings now require opt-in.** Set `embedding.provider` to `local` in your [configuration](#configuration) to continue indexing new notes with MiniLM. Stored vectors stay intact. The default works offline.
 
 ### Upgrading from v3
 
@@ -90,7 +94,15 @@ Keep the data directory on local storage with write access for SQLite's `-wal` a
 
 ### `code_explore`
 
-Ask in whatever form is natural. The tool finds the right symbols and returns their verbatim source with line numbers, so the model can edit from it directly.
+Start with the smallest answer that serves your task. Batch related names in one request. Exact matches bypass fuzzy search. Call edges are inferred from names, so check ambiguous matches before editing. Text search is still useful for string literals, dynamic calls and unsupported languages.
+
+| Task | Request |
+| --- | --- |
+| Locate definitions | `{"query":"getDb closeDatabase","mode":"lookup"}` |
+| Find direct callers | `{"query":"getActiveSession","mode":"callers"}` |
+| Inspect code before editing | `{"query":"startSession","mode":"source","token_budget":1200}` |
+
+Each compact caller listing includes up to 40 direct call sites per symbol. The source mode remains the default. It includes line numbers and graph context. The token budget covers returned text. Hosts that also forward structured metadata use more context.
 
 ```text
 code_explore { "query": "how does createServer register tools" }
@@ -102,6 +114,7 @@ code_explore { "query": "src/server.ts" }
 | --- | --- | --- |
 | `query` | required | Symbol names, `Owner.member`, file names, or a question. |
 | `root` | client roots | Absolute project directory, to explore a project other than the current one. |
+| `mode` | `source` | `lookup`, `callers` or `source`. |
 | `max_files` | `10` | Maximum files whose source is included. |
 | `token_budget` | `8000` | Upper bound on response size. |
 
@@ -139,14 +152,9 @@ referencesTo ← impactOf src/code-explore.ts:212, explore src/code-explore.ts:3
 
 ### Performance
 
-Measured on Windows 10 with Node.js 24:
+![Latency and token usage across project sizes](benchmarks/navigation.svg)
 
-| Workload | Files | Symbols | Cold index | Restart from cache | Warm query |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Rust + TypeScript app | 715 | 23,341 | 1.3 s | 0.4 s | 9–92 ms |
-| Folder of 40+ projects | 8,080 | 136,807 | 4.9 s | — | 92 ms |
-
-An edit is visible on the next call, typically within a few milliseconds.
+[Measurements, cold starts, limitations and reproduction steps](benchmarks/README.md)
 
 ### How it works
 
@@ -155,7 +163,7 @@ flowchart LR
     A[Project files] -->|scan + .gitignore| B(Worker pool)
     B -->|tree-sitter WASM| C[Symbols + references]
     C --> D[(In-memory indexes)]
-    D -->|v8 snapshot| E[(Cache on disk)]
+    D -->|Bun snapshot| E[(Cache on disk)]
     F[File watchers] -->|dirty paths| D
     G[code_explore] --> D
     D --> H[Ranked source + call graph]
@@ -258,7 +266,7 @@ By default `memory_retrieve` ranks active-session notes by query term coverage. 
 { "query": "car maintenance", "mode": "hybrid", "token_budget": 500, "filters": { "min_confidence": 0.8 } }
 ```
 
-Hybrid mode uses `ranking.semanticWeight` (default 0.4). The first model load can download weights. A disabled or unavailable model falls back to lexical retrieval. Notes stored without embeddings only contribute lexical matches. Use the same model for storage and retrieval.
+For semantic search, set `"embedding": {"provider":"local"}` before storing notes. Hybrid mode uses `ranking.semanticWeight` (default 0.4). On first use the local provider fetches Xenova/all-MiniLM-L6-v2 tokenizer files and FP32 weights from Hugging Face into the data directory. To work offline, set `embedding.model` to an absolute directory containing `tokenizer.json`, `tokenizer_config.json` and `onnx/model.onnx`. Inference runs locally with ONNX Runtime WebAssembly. `memory_status` reports embedding availability. A disabled or unavailable model falls back to lexical retrieval. Notes stored without embeddings only contribute lexical matches. Use the same model for storage and retrieval.
 
 Stored notes need at least 10 words; 25 or more are recommended. Working memory is isolated by session ID, and it is archived when a session changes or the server shuts down.
 
@@ -283,7 +291,7 @@ Stored notes need at least 10 words; 25 or more are recommended. Working memory 
 <summary><b>Claude Code</b></summary>
 
 ```bash
-claude mcp add latentcontext --scope user -- node "/absolute/path/to/LatentContext/dist/index.js"
+claude mcp add latentcontext --scope user -- "/absolute/path/to/latentcontext"
 ```
 
 Use `--scope project` to share the configuration through `.mcp.json`.
@@ -311,8 +319,7 @@ Create `.vscode/mcp.json`:
   "servers": {
     "latentcontext": {
       "type": "stdio",
-      "command": "node",
-      "args": ["/absolute/path/to/LatentContext/dist/index.js"]
+      "command": "/absolute/path/to/latentcontext"
     }
   }
 }
@@ -332,8 +339,7 @@ Add to `~/.codex/config.toml`:
 
 ```toml
 [mcp_servers.latentcontext]
-command = "node"
-args = ["/absolute/path/to/LatentContext/dist/index.js"]
+command = "/absolute/path/to/latentcontext"
 ```
 </details>
 
@@ -394,7 +400,7 @@ Point `LATENTCONTEXT_CONFIG` at a JSON file:
 }
 ```
 
-A relative `storage.dataDir` resolves against the configuration file. The server also reads `latentcontext.config.json` from the default data directory or beside the installed package. A `latentcontext.config.json` in the launched project is ignored unless `LATENTCONTEXT_ALLOW_PROJECT_CONFIG=1` is set. Use `"provider": "none"` to disable embeddings.
+A relative `storage.dataDir` resolves against the configuration file. The server also reads `latentcontext.config.json` from the default data directory. A `latentcontext.config.json` in the launched project is ignored unless `LATENTCONTEXT_ALLOW_PROJECT_CONFIG=1` is set. Use `"provider": "none"` to disable embeddings.
 </details>
 
 ### Logging
@@ -403,47 +409,15 @@ Diagnostics go to `server.log` in the data directory. After the MCP handshake, r
 
 ## Development
 
-The commands below are for contributors building from source. End users can run the downloaded ZIP directly after extraction.
+Use Bun 1.5.0 for development. The lockfile pins the dependencies. From the repository root, run
 
-```bash
-git clone https://github.com/Master0fFate/LatentContext-MCP.git
-cd LatentContext-MCP
-npm install
-npm run build
+```sh
+bun install --frozen-lockfile --ignore-scripts
+bun run check
+bun audit
 ```
 
-| Script | Purpose |
-| --- | --- |
-| `npm run build` | Compile TypeScript and prepare the executable. |
-| `npm run dev` | Run the TypeScript source directly. |
-| `npm run typecheck` | Type-check sources, tests, and benchmarks. |
-| `npm test` | Run the full suite over real stdio. |
-| `npm run test:smoke` | Pack, install, and exercise the packaged server. |
-| `npm run check` | `typecheck` + `test`. |
-| `npm run audit:production` | Audit production dependencies. |
-| `npm run benchmark:retrieval` | Benchmark memory retrieval. |
-| `npm run benchmark:scale` | Measure dense notes, filtered retrieval, writes, and vector search. |
-| `npm run benchmark:model` | Measure warm MiniLM storage and retrieval. Append `-- --hybrid` to test semantic ranking. |
-
-See the [v3 and v4 benchmark results](benchmarks/README.md) for workloads, timings and reproduction steps.
-
-To run a local build from a host, point it at the entry point:
-
-```json
-{
-  "mcpServers": {
-    "latentcontext": {
-      "command": "node",
-      "args": ["/absolute/path/to/LatentContext-MCP/dist/index.js"]
-    }
-  }
-}
-```
-
-CI runs on Linux, macOS, and Windows with Node.js 22 and 24.
-
-> [!NOTE]
-> If `npm install` fails while `onnxruntime-node` downloads optional CUDA binaries (Linux x64 only), set `ONNXRUNTIME_NODE_INSTALL_CUDA=skip`. The server does not use them.
+`bun run build` creates the executable in `dist/`. `bun run dev` watches the TypeScript source. CI builds each platform natively and runs the isolated server checks before releasing. Set `LC_MODEL` to a local MiniLM directory to enable the optional semantic retrieval check.
 
 <details>
 <summary><b>Grammar sources</b></summary>

@@ -4,7 +4,15 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
-## [4.0.0] - Unreleased
+## [4.1.0] - 2026-12-25
+
+- Ship a Bun executable for Windows x64, Linux x64 and macOS arm64 with embedded language grammars, workers, review lenses and inference runtime.
+- Add batched `lookup` and `callers` modes. Exact identifiers skip the fuzzy vocabulary scan. Keep `source` as the default and cap the returned text by token count.
+- Use Bun SQLite with immediate cleanup on shutdown. Existing memory databases open in place.
+- Start offline by default. Set `embedding.provider` to `local` to enable MiniLM embeddings for new notes. Inference now uses WebAssembly.
+- Add stdio tests, all-language coverage, live edit checks and reproducible comparisons with v4.0 and ripgrep.
+
+## [4.0.0] - 2026-12-25
 
 - Require Node.js 22.13 or later for built-in SQLite. Existing v3 databases open in place and use WAL with full synchronization.
 - Batch retrieval access logs into one transaction and reuse prepared statements.
@@ -159,7 +167,8 @@ release. Tool names and schemas from 2.x are unchanged.
 
 - Storage isolation and stdio hardening.
 
-[4.0.0]: https://github.com/Master0fFate/LatentContext-MCP/compare/v3.0.0...HEAD
+[4.1.0]: https://github.com/Master0fFate/LatentContext-MCP/compare/v4.0.0...v4.1.0
+[4.0.0]: https://github.com/Master0fFate/LatentContext-MCP/compare/v3.0.0...v4.0.0
 [3.0.0]: https://github.com/Master0fFate/LatentContext-MCP/compare/v2.2.0...v3.0.0
 [2.2.0]: https://github.com/Master0fFate/LatentContext-MCP/compare/v2.1.1...v2.2.0
 [2.1.1]: https://github.com/Master0fFate/LatentContext-MCP/compare/v2.1.0...v2.1.1

@@ -1,0 +1,187 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="1050" viewBox="0 0 1280 1050" role="img" aria-labelledby="title desc">
+<title id="title">LatentContext code navigation benchmarks</title>
+<desc id="desc">Mean warm query time, visible text tokens and first response time for TypeScript codebases of 64 to 4096 files. Both axes are linear. Lower is better.</desc>
+<rect width="1280" height="1050" fill="#fafaf6"/>
+<g font-family="Inter, Segoe UI, DejaVu Sans, sans-serif" fill="#15272b">
+<text x="56" y="44" font-size="15" font-weight="700" fill="#007859" text-anchor="start">LATENTCONTEXT   /   4.1.0                                    MCP  BENCHMARKS</text>
+<text x="56" y="95" font-size="40" font-weight="700" fill="#15272b" text-anchor="start">Find a definition and its direct caller</text>
+<text x="56" y="130" font-size="18" font-weight="400" fill="#415558" text-anchor="start">Generated TypeScript projects   ·   75 warm lookups per series and size   ·   Linux x64   ·   Lower is better</text>
+<text x="56" y="183" font-size="21" font-weight="700" fill="#15272b" text-anchor="start">Warm response time  /  ms</text>
+<text x="1208" y="183" font-size="13" font-weight="700" fill="#526367" text-anchor="end">AT 4,096 FILES</text>
+<path d="M110 386L932 386" stroke="#d9dfdb" />
+<text x="96" y="391" font-size="14" font-weight="400" fill="#526367" text-anchor="end">0</text>
+<path d="M110 341L932 341" stroke="#d9dfdb" />
+<text x="96" y="346" font-size="14" font-weight="400" fill="#526367" text-anchor="end">10</text>
+<path d="M110 296L932 296" stroke="#d9dfdb" />
+<text x="96" y="301" font-size="14" font-weight="400" fill="#526367" text-anchor="end">20</text>
+<path d="M110 251L932 251" stroke="#d9dfdb" />
+<text x="96" y="256" font-size="14" font-weight="400" fill="#526367" text-anchor="end">30</text>
+<path d="M110 206L932 206" stroke="#d9dfdb" />
+<text x="96" y="211" font-size="14" font-weight="400" fill="#526367" text-anchor="end">40</text>
+<path d="M122.84375 206L122.84375 386" stroke="#e8eae5" />
+<text x="122.84375" y="409" font-size="14" font-weight="400" fill="#526367" text-anchor="middle">64</text>
+<path d="M161.375 206L161.375 386" stroke="#e8eae5" />
+<text x="161.375" y="409" font-size="14" font-weight="400" fill="#526367" text-anchor="middle">256</text>
+<path d="M315.5 206L315.5 386" stroke="#e8eae5" />
+<text x="315.5" y="409" font-size="14" font-weight="400" fill="#526367" text-anchor="middle">1,024</text>
+<path d="M521 206L521 386" stroke="#e8eae5" />
+<text x="521" y="409" font-size="14" font-weight="400" fill="#526367" text-anchor="middle">2,048</text>
+<path d="M932 206L932 386" stroke="#e8eae5" />
+<text x="932" y="409" font-size="14" font-weight="400" fill="#526367" text-anchor="middle">4,096</text>
+<polyline points="122.84375,323.699 161.375,304.298 315.5,298.59950000000003 521,282.446 932,232.7165" stroke="#75509a" fill="none" stroke-width="2.7" stroke-linejoin="round"/>
+<circle cx="122.84375" cy="323.699" r="5.6" stroke="#fafaf6" stroke-width="1.5" fill="#75509a"/>
+<circle cx="161.375" cy="304.298" r="5.6" stroke="#fafaf6" stroke-width="1.5" fill="#75509a"/>
+<circle cx="315.5" cy="298.59950000000003" r="5.6" stroke="#fafaf6" stroke-width="1.5" fill="#75509a"/>
+<circle cx="521" cy="282.446" r="5.6" stroke="#fafaf6" stroke-width="1.5" fill="#75509a"/>
+<circle cx="932" cy="232.7165" r="5.6" stroke="#fafaf6" stroke-width="1.5" fill="#75509a"/>
+<path d="M940 232.7165L975 232.7165" stroke="#75509a" />
+<text x="985" y="237.7165" font-size="16" font-weight="600" fill="#75509a" text-anchor="start">ripgrep</text>
+<text x="1208" y="237.7165" font-size="16" font-weight="700" fill="#75509a" text-anchor="end">34.06</text>
+<polyline points="122.84375,333.9395 161.375,335.141 315.5,307.5815 521,246.509 932,238.757" stroke="#79520c" fill="none" stroke-width="2.7" stroke-linejoin="round"/>
+<circle cx="122.84375" cy="333.9395" r="5.6" stroke="#fafaf6" stroke-width="1.5" fill="#79520c"/>
+<circle cx="161.375" cy="335.141" r="5.6" stroke="#fafaf6" stroke-width="1.5" fill="#79520c"/>
+<circle cx="315.5" cy="307.5815" r="5.6" stroke="#fafaf6" stroke-width="1.5" fill="#79520c"/>
+<circle cx="521" cy="246.509" r="5.6" stroke="#fafaf6" stroke-width="1.5" fill="#79520c"/>
+<circle cx="932" cy="238.757" r="5.6" stroke="#fafaf6" stroke-width="1.5" fill="#79520c"/>
+<path d="M940 238.757L975 259.7165" stroke="#79520c" />
+<text x="985" y="264.7165" font-size="16" font-weight="600" fill="#79520c" text-anchor="start">ripgrep ±10</text>
+<text x="1208" y="264.7165" font-size="16" font-weight="700" fill="#79520c" text-anchor="end">32.72</text>
+<polyline points="122.84375,373.571 161.375,369.2165 315.5,354.8465 521,358.3445 932,336.49399999999997" stroke="#b34025" fill="none" stroke-width="2.7" stroke-linejoin="round"/>
+<circle cx="122.84375" cy="373.571" r="5.6" stroke="#fafaf6" stroke-width="1.5" fill="#b34025"/>
+<circle cx="161.375" cy="369.2165" r="5.6" stroke="#fafaf6" stroke-width="1.5" fill="#b34025"/>
+<circle cx="315.5" cy="354.8465" r="5.6" stroke="#fafaf6" stroke-width="1.5" fill="#b34025"/>
+<circle cx="521" cy="358.3445" r="5.6" stroke="#fafaf6" stroke-width="1.5" fill="#b34025"/>
+<circle cx="932" cy="336.49399999999997" r="5.6" stroke="#fafaf6" stroke-width="1.5" fill="#b34025"/>
+<path d="M940 336.49399999999997L975 332" stroke="#b34025" />
+<text x="985" y="337" font-size="16" font-weight="600" fill="#b34025" text-anchor="start">4.0 default</text>
+<text x="1208" y="337" font-size="16" font-weight="700" fill="#b34025" text-anchor="end">11.00</text>
+<polyline points="122.84375,355.484 161.375,360.188 315.5,371.8805 521,378.281 932,377.1935" stroke="#007859" fill="none" stroke-width="2.7" stroke-linejoin="round"/>
+<circle cx="122.84375" cy="355.484" r="5.6" stroke="#fafaf6" stroke-width="1.5" fill="#007859"/>
+<circle cx="161.375" cy="360.188" r="5.6" stroke="#fafaf6" stroke-width="1.5" fill="#007859"/>
+<circle cx="315.5" cy="371.8805" r="5.6" stroke="#fafaf6" stroke-width="1.5" fill="#007859"/>
+<circle cx="521" cy="378.281" r="5.6" stroke="#fafaf6" stroke-width="1.5" fill="#007859"/>
+<circle cx="932" cy="377.1935" r="5.6" stroke="#fafaf6" stroke-width="1.5" fill="#007859"/>
+<path d="M940 377.1935L975 359" stroke="#007859" />
+<text x="985" y="364" font-size="16" font-weight="600" fill="#007859" text-anchor="start">4.1 callers</text>
+<text x="1208" y="364" font-size="16" font-weight="700" fill="#007859" text-anchor="end">1.96</text>
+<polyline points="122.84375,346.799 161.375,371.225 315.5,376.964 521,377.3585 932,379.10450000000003" stroke="#3964ca" fill="none" stroke-width="2.7" stroke-linejoin="round"/>
+<circle cx="122.84375" cy="346.799" r="5.6" stroke="#fafaf6" stroke-width="1.5" fill="#3964ca"/>
+<circle cx="161.375" cy="371.225" r="5.6" stroke="#fafaf6" stroke-width="1.5" fill="#3964ca"/>
+<circle cx="315.5" cy="376.964" r="5.6" stroke="#fafaf6" stroke-width="1.5" fill="#3964ca"/>
+<circle cx="521" cy="377.3585" r="5.6" stroke="#fafaf6" stroke-width="1.5" fill="#3964ca"/>
+<circle cx="932" cy="379.10450000000003" r="5.6" stroke="#fafaf6" stroke-width="1.5" fill="#3964ca"/>
+<path d="M940 379.10450000000003L975 386" stroke="#3964ca" />
+<text x="985" y="391" font-size="16" font-weight="600" fill="#3964ca" text-anchor="start">4.1 source</text>
+<text x="1208" y="391" font-size="16" font-weight="700" fill="#3964ca" text-anchor="end">1.53</text>
+<text x="56" y="455" font-size="21" font-weight="700" fill="#15272b" text-anchor="start">Response text  /  cl100k tokens</text>
+<text x="1208" y="455" font-size="13" font-weight="700" fill="#526367" text-anchor="end">AT 4,096 FILES</text>
+<path d="M110 658L932 658" stroke="#d9dfdb" />
+<text x="96" y="663" font-size="14" font-weight="400" fill="#526367" text-anchor="end">0</text>
+<path d="M110 613L932 613" stroke="#d9dfdb" />
+<text x="96" y="618" font-size="14" font-weight="400" fill="#526367" text-anchor="end">300</text>
+<path d="M110 568L932 568" stroke="#d9dfdb" />
+<text x="96" y="573" font-size="14" font-weight="400" fill="#526367" text-anchor="end">600</text>
+<path d="M110 523L932 523" stroke="#d9dfdb" />
+<text x="96" y="528" font-size="14" font-weight="400" fill="#526367" text-anchor="end">900</text>
+<path d="M110 478L932 478" stroke="#d9dfdb" />
+<text x="96" y="483" font-size="14" font-weight="400" fill="#526367" text-anchor="end">1200</text>
+<path d="M122.84375 478L122.84375 658" stroke="#e8eae5" />
+<text x="122.84375" y="681" font-size="14" font-weight="400" fill="#526367" text-anchor="middle">64</text>
+<path d="M161.375 478L161.375 658" stroke="#e8eae5" />
+<text x="161.375" y="681" font-size="14" font-weight="400" fill="#526367" text-anchor="middle">256</text>
+<path d="M315.5 478L315.5 658" stroke="#e8eae5" />
+<text x="315.5" y="681" font-size="14" font-weight="400" fill="#526367" text-anchor="middle">1,024</text>
+<path d="M521 478L521 658" stroke="#e8eae5" />
+<text x="521" y="681" font-size="14" font-weight="400" fill="#526367" text-anchor="middle">2,048</text>
+<path d="M932 478L932 658" stroke="#e8eae5" />
+<text x="932" y="681" font-size="14" font-weight="400" fill="#526367" text-anchor="middle">4,096</text>
+<polyline points="122.84375,624.01 161.375,580.348 315.5,492.22 521,489.006 932,478.408" stroke="#b34025" fill="none" stroke-width="2.7" stroke-linejoin="round"/>
+<circle cx="122.84375" cy="624.01" r="5.6" stroke="#fafaf6" stroke-width="1.5" fill="#b34025"/>
+<circle cx="161.375" cy="580.348" r="5.6" stroke="#fafaf6" stroke-width="1.5" fill="#b34025"/>
+<circle cx="315.5" cy="492.22" r="5.6" stroke="#fafaf6" stroke-width="1.5" fill="#b34025"/>
+<circle cx="521" cy="489.006" r="5.6" stroke="#fafaf6" stroke-width="1.5" fill="#b34025"/>
+<circle cx="932" cy="478.408" r="5.6" stroke="#fafaf6" stroke-width="1.5" fill="#b34025"/>
+<path d="M940 478.408L975 478.408" stroke="#b34025" />
+<text x="985" y="483.408" font-size="16" font-weight="600" fill="#b34025" text-anchor="start">4.0 default</text>
+<text x="1208" y="483.408" font-size="16" font-weight="700" fill="#b34025" text-anchor="end">1197</text>
+<polyline points="122.84375,617.95 161.375,617.95 315.5,617.95 521,617.95 932,617.95" stroke="#79520c" fill="none" stroke-width="2.7" stroke-linejoin="round"/>
+<circle cx="122.84375" cy="617.95" r="5.6" stroke="#fafaf6" stroke-width="1.5" fill="#79520c"/>
+<circle cx="161.375" cy="617.95" r="5.6" stroke="#fafaf6" stroke-width="1.5" fill="#79520c"/>
+<circle cx="315.5" cy="617.95" r="5.6" stroke="#fafaf6" stroke-width="1.5" fill="#79520c"/>
+<circle cx="521" cy="617.95" r="5.6" stroke="#fafaf6" stroke-width="1.5" fill="#79520c"/>
+<circle cx="932" cy="617.95" r="5.6" stroke="#fafaf6" stroke-width="1.5" fill="#79520c"/>
+<path d="M940 617.95L975 577" stroke="#79520c" />
+<text x="985" y="582" font-size="16" font-weight="600" fill="#79520c" text-anchor="start">ripgrep ±10</text>
+<text x="1208" y="582" font-size="16" font-weight="700" fill="#79520c" text-anchor="end">267</text>
+<polyline points="122.84375,636.55 161.375,636.55 315.5,636.25 521,636.25 932,636.25" stroke="#3964ca" fill="none" stroke-width="2.7" stroke-linejoin="round"/>
+<circle cx="122.84375" cy="636.55" r="5.6" stroke="#fafaf6" stroke-width="1.5" fill="#3964ca"/>
+<circle cx="161.375" cy="636.55" r="5.6" stroke="#fafaf6" stroke-width="1.5" fill="#3964ca"/>
+<circle cx="315.5" cy="636.25" r="5.6" stroke="#fafaf6" stroke-width="1.5" fill="#3964ca"/>
+<circle cx="521" cy="636.25" r="5.6" stroke="#fafaf6" stroke-width="1.5" fill="#3964ca"/>
+<circle cx="932" cy="636.25" r="5.6" stroke="#fafaf6" stroke-width="1.5" fill="#3964ca"/>
+<path d="M940 636.25L975 604" stroke="#3964ca" />
+<text x="985" y="609" font-size="16" font-weight="600" fill="#3964ca" text-anchor="start">4.1 source</text>
+<text x="1208" y="609" font-size="16" font-weight="700" fill="#3964ca" text-anchor="end">145</text>
+<polyline points="122.84375,648.25 161.375,648.25 315.5,648.25 521,648.25 932,648.25" stroke="#75509a" fill="none" stroke-width="2.7" stroke-linejoin="round"/>
+<circle cx="122.84375" cy="648.25" r="5.6" stroke="#fafaf6" stroke-width="1.5" fill="#75509a"/>
+<circle cx="161.375" cy="648.25" r="5.6" stroke="#fafaf6" stroke-width="1.5" fill="#75509a"/>
+<circle cx="315.5" cy="648.25" r="5.6" stroke="#fafaf6" stroke-width="1.5" fill="#75509a"/>
+<circle cx="521" cy="648.25" r="5.6" stroke="#fafaf6" stroke-width="1.5" fill="#75509a"/>
+<circle cx="932" cy="648.25" r="5.6" stroke="#fafaf6" stroke-width="1.5" fill="#75509a"/>
+<path d="M940 648.25L975 631" stroke="#75509a" />
+<text x="985" y="636" font-size="16" font-weight="600" fill="#75509a" text-anchor="start">ripgrep</text>
+<text x="1208" y="636" font-size="16" font-weight="700" fill="#75509a" text-anchor="end">65</text>
+<polyline points="122.84375,655.15 161.375,655.15 315.5,655.15 521,655.15 932,655.15" stroke="#007859" fill="none" stroke-width="2.7" stroke-linejoin="round"/>
+<circle cx="122.84375" cy="655.15" r="5.6" stroke="#fafaf6" stroke-width="1.5" fill="#007859"/>
+<circle cx="161.375" cy="655.15" r="5.6" stroke="#fafaf6" stroke-width="1.5" fill="#007859"/>
+<circle cx="315.5" cy="655.15" r="5.6" stroke="#fafaf6" stroke-width="1.5" fill="#007859"/>
+<circle cx="521" cy="655.15" r="5.6" stroke="#fafaf6" stroke-width="1.5" fill="#007859"/>
+<circle cx="932" cy="655.15" r="5.6" stroke="#fafaf6" stroke-width="1.5" fill="#007859"/>
+<path d="M940 655.15L975 658" stroke="#007859" />
+<text x="985" y="663" font-size="16" font-weight="600" fill="#007859" text-anchor="start">4.1 callers</text>
+<text x="1208" y="663" font-size="16" font-weight="700" fill="#007859" text-anchor="end">19</text>
+<text x="56" y="727" font-size="21" font-weight="700" fill="#15272b" text-anchor="start">First MCP response including indexing  /  ms</text>
+<text x="1208" y="727" font-size="13" font-weight="700" fill="#526367" text-anchor="end">AT 4,096 FILES</text>
+<path d="M110 895L932 895" stroke="#d9dfdb" />
+<text x="96" y="900" font-size="14" font-weight="400" fill="#526367" text-anchor="end">0</text>
+<path d="M110 858.75L932 858.75" stroke="#d9dfdb" />
+<text x="96" y="863.75" font-size="14" font-weight="400" fill="#526367" text-anchor="end">800</text>
+<path d="M110 822.5L932 822.5" stroke="#d9dfdb" />
+<text x="96" y="827.5" font-size="14" font-weight="400" fill="#526367" text-anchor="end">1600</text>
+<path d="M110 786.25L932 786.25" stroke="#d9dfdb" />
+<text x="96" y="791.25" font-size="14" font-weight="400" fill="#526367" text-anchor="end">2400</text>
+<path d="M110 750L932 750" stroke="#d9dfdb" />
+<text x="96" y="755" font-size="14" font-weight="400" fill="#526367" text-anchor="end">3200</text>
+<path d="M122.84375 750L122.84375 895" stroke="#e8eae5" />
+<text x="122.84375" y="918" font-size="14" font-weight="400" fill="#526367" text-anchor="middle">64</text>
+<path d="M161.375 750L161.375 895" stroke="#e8eae5" />
+<text x="161.375" y="918" font-size="14" font-weight="400" fill="#526367" text-anchor="middle">256</text>
+<path d="M315.5 750L315.5 895" stroke="#e8eae5" />
+<text x="315.5" y="918" font-size="14" font-weight="400" fill="#526367" text-anchor="middle">1,024</text>
+<path d="M521 750L521 895" stroke="#e8eae5" />
+<text x="521" y="918" font-size="14" font-weight="400" fill="#526367" text-anchor="middle">2,048</text>
+<path d="M932 750L932 895" stroke="#e8eae5" />
+<text x="932" y="918" font-size="14" font-weight="400" fill="#526367" text-anchor="middle">4,096</text>
+<polyline points="122.84375,855.5544114583333 161.375,836.5420567708334 315.5,823.6679145833333 521,817.8894682291667 932,764.3876703125" stroke="#007859" fill="none" stroke-width="2.7" stroke-linejoin="round"/>
+<circle cx="122.84375" cy="855.5544114583333" r="5.6" stroke="#fafaf6" stroke-width="1.5" fill="#007859"/>
+<circle cx="161.375" cy="836.5420567708334" r="5.6" stroke="#fafaf6" stroke-width="1.5" fill="#007859"/>
+<circle cx="315.5" cy="823.6679145833333" r="5.6" stroke="#fafaf6" stroke-width="1.5" fill="#007859"/>
+<circle cx="521" cy="817.8894682291667" r="5.6" stroke="#fafaf6" stroke-width="1.5" fill="#007859"/>
+<circle cx="932" cy="764.3876703125" r="5.6" stroke="#fafaf6" stroke-width="1.5" fill="#007859"/>
+<path d="M940 764.3876703125L975 764.3876703125" stroke="#007859" />
+<text x="985" y="769.3876703125" font-size="16" font-weight="600" fill="#007859" text-anchor="start">4.1 callers</text>
+<text x="1208" y="769.3876703125" font-size="16" font-weight="700" fill="#007859" text-anchor="end">2882</text>
+<polyline points="122.84375,841.857409375 161.375,825.8285807291667 315.5,828.9823609375001 521,814.7503239583333 932,791.9294234375" stroke="#b34025" fill="none" stroke-width="2.7" stroke-linejoin="round"/>
+<circle cx="122.84375" cy="841.857409375" r="5.6" stroke="#fafaf6" stroke-width="1.5" fill="#b34025"/>
+<circle cx="161.375" cy="825.8285807291667" r="5.6" stroke="#fafaf6" stroke-width="1.5" fill="#b34025"/>
+<circle cx="315.5" cy="828.9823609375001" r="5.6" stroke="#fafaf6" stroke-width="1.5" fill="#b34025"/>
+<circle cx="521" cy="814.7503239583333" r="5.6" stroke="#fafaf6" stroke-width="1.5" fill="#b34025"/>
+<circle cx="932" cy="791.9294234375" r="5.6" stroke="#fafaf6" stroke-width="1.5" fill="#b34025"/>
+<path d="M940 791.9294234375L975 791.9294234375" stroke="#b34025" />
+<text x="985" y="796.9294234375" font-size="16" font-weight="600" fill="#b34025" text-anchor="start">4.0 default</text>
+<text x="1208" y="796.9294234375" font-size="16" font-weight="700" fill="#b34025" text-anchor="end">2275</text>
+<text x="520" y="948" font-size="16" font-weight="600" fill="#415558" text-anchor="middle">Files in project</text>
+<path d="M56 969L1212 969" stroke="#d9dfdb" />
+<text x="56" y="998" font-size="16" font-weight="400" fill="#415558" text-anchor="start">Timed through the MCP client or a new ripgrep process. First response includes launch and handshake.</text>
+<text x="56" y="1025" font-size="15" font-weight="400" fill="#415558" text-anchor="start">Text counts exclude structured metadata. For complete results and the real-repository check, see benchmarks/README.md.</text>
+</g></svg>
