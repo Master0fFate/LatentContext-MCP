@@ -6,7 +6,7 @@ import { dirname, join, sep } from "node:path";
 import { deserialize, serialize } from "node:v8";
 import { extensionConfig, REF_KINDS, SYMBOL_KINDS, type LanguageId, type RefKind, type SymbolKind } from "./code-languages.js";
 import type { RefTuple, SymbolTuple } from "./code-parser.js";
-import { parseInWorkers, scanInWorker } from "./code-pool.js";
+import { parseInWorkers, priorityPaths, scanInWorker } from "./code-pool.js";
 import { IGNORED_DIRS, isPathIgnored, MAX_FILE_BYTES, scanTree, validProjectPath, type ScanEntry } from "./code-scan.js";
 import { parseFiles, type IndexedSource, type ParseItem } from "./code-worker.js";
 import { log } from "./logger.js";
@@ -54,6 +54,7 @@ interface CachePayload {
 const CACHE_VERSION = manifest.version + ":detect1:" + extensionConfig;
 const MAX_FILES = 200_000;
 const INLINE_PARSE_LIMIT = 128;
+const PRIORITY_THRESHOLD = 512;
 const MAX_DIRTY = 4_000;
 const MAX_LINUX_WATCHED_DIRS = 8_000;
 const SAVE_DELAY_MS = 1_500;
@@ -100,6 +101,9 @@ export class CodeIndex {
     private readonly dirWatchers = new Map<string, FSWatcher>();
     private rootWatcher: FSWatcher | null = null;
     private loaded = false;
+    private scanning = false;
+    private closed = false;
+    private priority?: { names: string[]; done: Promise<void>; publish: () => void };
     private watching = false;
     private rescan = false;
     private unsaved = false;
@@ -122,14 +126,42 @@ export class CodeIndex {
         return slice;
     }
 
+    // A caller can join a warmup already started by MCP initialization. Only
+    // one exact batch gets priority. All other queries wait for the full graph.
+    async readyFor(names: string[]): Promise<void> {
+        const full = this.ready();
+        if (this.scanning && !this.priority) {
+            let publish!: () => void;
+            const done = new Promise<void>(resolve => { publish = resolve; });
+            this.priority = { names, done, publish };
+        }
+        const batch = this.priority;
+        if (!batch || !names.every(name => batch.names.includes(name))) return full;
+        await Promise.race([batch.done, full]);
+        if (this.dirty.size || this.rescan) {
+            await full;
+            await this.ready();
+        }
+    }
+
+    get building(): boolean {
+        return this.priority !== undefined;
+    }
+
     ready(): Promise<void> {
-        this.refreshing ??= this.refresh().finally(() => {
+        this.refreshing ??= this.refresh().catch(error => {
+            this.rescan = true;
+            throw error;
+        }).finally(() => {
+            this.priority = undefined;
+            this.scanning = false;
             this.refreshing = null;
         });
         return this.refreshing;
     }
 
     close(): void {
+        this.closed = true;
         this.stopWatching();
         if (this.saveTimer) clearTimeout(this.saveTimer);
         this.saveTimer = null;
@@ -147,6 +179,7 @@ export class CodeIndex {
         if (!this.loaded) {
             this.loaded = true;
             this.loadCache();
+            this.scanning = this.files.size === 0 && this.skipped.size === 0;
             await this.fullSync();
             return;
         }
@@ -162,6 +195,8 @@ export class CodeIndex {
         this.dirty.clear();
         const startedAt = performance.now();
         const { files, dirs } = await scanInWorker(this.root, MAX_FILES);
+        this.scanning = false;
+        if (this.closed) return;
         const seen = new Set<string>();
         const changed: ScanEntry[] = [];
         for (const entry of files) {
@@ -176,9 +211,29 @@ export class CodeIndex {
                 removed++;
             }
         }
-        await this.parse(changed);
+        const priority = this.priority;
+        if (priority && changed.length >= PRIORITY_THRESHOLD) {
+            this.watch(dirs);
+            const first = await priorityPaths(this.root, changed.map(f => f.path), priority.names);
+            if (this.closed) return;
+            // Reserve the first worker(s) for hits and keep the rest busy.
+            await Promise.all([
+                this.parse(changed.filter(f => first.has(f.path)), true).then(() => {
+                    if (this.watching && !this.closed) priority.publish();
+                }),
+                this.parse(changed.filter(f => !first.has(f.path)), true),
+            ]);
+            this.priority = undefined;
+            if (this.closed) return;
+            if (this.rescan) return this.fullSync();
+            if (this.dirty.size) await this.flushDirty();
+        } else {
+            await this.parse(changed);
+        }
+        if (this.closed) return;
         if (changed.length > 0 || removed > 0) this.scheduleSave();
-        this.watch(dirs);
+        // Rescans can expose newly unignored directories on Linux.
+        if (!priority || !this.watching) this.watch(dirs);
         if (files.length >= MAX_FILES) log("warning", `Code index for ${this.root} stopped at ${MAX_FILES} files`);
         log("info", `Code index ${this.root}: ${this.files.size} files, ${this.symbolCount} symbols, ${changed.length} parsed, ${removed} removed in ${Math.round(performance.now() - startedAt)}ms`);
     }
@@ -209,12 +264,12 @@ export class CodeIndex {
             }
         }
         await this.parse(changed);
-        if (changed.length > 0 || removed > 0) this.scheduleSave();
+        if (!this.closed && (changed.length > 0 || removed > 0)) this.scheduleSave();
     }
 
-    private async parse(entries: readonly ScanEntry[]): Promise<void> {
+    private async parse(entries: readonly ScanEntry[], inPool = false): Promise<void> {
         if (entries.length === 0) return;
-        const items: ParseItem[] = entries.map(({path}) => ({path}));
+        const items: ParseItem[] = entries.map(({path, size}) => ({path, size}));
         const stats = new Map(entries.map((entry) => [entry.path, entry]));
         const ingest = (item: ParseItem, parsed: IndexedSource | null): void => {
             const entry = stats.get(item.path)!;
@@ -224,7 +279,7 @@ export class CodeIndex {
                 this.skipped.set(item.path, entry);
             }
         };
-        if (items.length <= INLINE_PARSE_LIMIT) {
+        if (!inPool && items.length <= INLINE_PARSE_LIMIT) {
             const results = await parseFiles(this.root, items);
             for (let i = 0; i < items.length; i++) ingest(items[i], results[i]);
         } else {

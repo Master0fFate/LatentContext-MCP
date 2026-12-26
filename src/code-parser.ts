@@ -89,7 +89,7 @@ function signatureAt(source: string, index: number): string {
     return line.length > MAX_SIGNATURE_LENGTH ? `${line.slice(0, MAX_SIGNATURE_LENGTH)}…` : line;
 }
 
-function collect(query: Query, root: Node): { definitions: Map<number, Definition>; references: Map<number, Reference> } {
+function collect(query: Query, root: Node, source: string): { definitions: Map<number, Definition>; references: Map<number, Reference> } {
     const definitions = new Map<number, Definition>();
     const references = new Map<number, Reference>();
 
@@ -111,7 +111,7 @@ function collect(query: Query, root: Node): { definitions: Map<number, Definitio
                 const node = capture.node;
                 const existing = references.get(node.startIndex);
                 if (existing && REF_KIND_INDEX.get(existing.kind)! >= REF_KIND_INDEX.get(kind)!) continue;
-                const name = node.text;
+                const name = source.slice(node.startIndex, node.endIndex);
                 if (name.length > 0 && name.length <= MAX_NAME_LENGTH) {
                     references.set(node.startIndex, { name, kind, index: node.startIndex, row: node.startPosition.row });
                 }
@@ -121,12 +121,12 @@ function collect(query: Query, root: Node): { definitions: Map<number, Definitio
         if (!nameNode || !defNode || !defKind) continue;
         const key = nameNode.startIndex;
         const existing = definitions.get(key);
-        const owner = ownerNode?.text ?? "";
+        const owner = ownerNode ? source.slice(ownerNode.startIndex, ownerNode.endIndex) : "";
         if (existing) {
             if (!existing.owner && owner) existing.owner = owner;
             if (KIND_PRIORITY[defKind] <= KIND_PRIORITY[existing.kind]) continue;
         }
-        const name = nameNode.text;
+        const name = source.slice(key, nameNode.endIndex);
         if (name.length === 0 || name.length > MAX_NAME_LENGTH) continue;
         definitions.set(key, {
             name,
@@ -209,16 +209,16 @@ async function withTree<T>(lang: LanguageId, source: string, read: (root: Node, 
 }
 
 function symbolsOf(source: string, root: Node, query: Query): ParsedFile {
-    const { definitions, references } = collect(query, root);
+    const { definitions, references } = collect(query, root, source);
     return build(source, definitions, references);
 }
 
 // A clean tree confirms a filename hint without a second pass over normal source.
 // Keep partial symbols for incomplete edits when no better grammar is available.
-export function probeSource(lang: LanguageId, source: string): Promise<{ parsed: ParsedFile; valid: boolean } | null> {
+export function probeSource(lang: LanguageId, source: string, partial = true): Promise<{ parsed: ParsedFile; valid: boolean } | null> {
     return withTree(lang, source, (root, query) => ({
         valid: !root.hasError,
-        parsed: symbolsOf(source, root, query),
+        parsed: partial || !root.hasError ? symbolsOf(source, root, query) : EMPTY,
     }));
 }
 

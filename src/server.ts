@@ -135,6 +135,7 @@ const exploreOutputSchema = z.object({
     roots: z.array(z.string()),
     indexedFiles: z.number().int(),
     indexedSymbols: z.number().int(),
+    indexBuilding: z.boolean().optional(),
     symbols: z.array(z.object({
         name: z.string(),
         kind: z.string(),
@@ -407,10 +408,11 @@ export function createServer(): McpServer {
                 if (contains && mode !== "edit") return errorResult("Use contains with edit mode.");
                 if (scope && mode !== "edit" && mode !== "text" && mode !== "files") return errorResult("Use scope with edit, files or text.");
                 if ((start_line || max_lines) && mode !== "read" && mode !== "text") return errorResult("Use line ranges with read or text.");
-                const result = textMode ? undefined : explore(
-                    minimal && mode === "edit" && scope
-                        ? await editIndexes(roots, query, scope)
-                        : await getCodeIndexes(roots), query, {
+                const prioritize = mode === "lookup" || mode === "callers" || mode === "edit";
+                const indexes = textMode ? undefined : minimal && mode === "edit" && scope
+                    ? await editIndexes(roots, query, scope)
+                    : await getCodeIndexes(roots, prioritize ? query : undefined);
+                const result = textMode || !indexes ? undefined : explore(indexes, query, {
                     mode, scope, contains, maxFiles: fileLimit, tokenBudget: budget,
                 });
                 let text = result?.text;
@@ -441,6 +443,7 @@ export function createServer(): McpServer {
                     roots,
                     indexedFiles: result?.indexedFiles ?? 0,
                     indexedSymbols: result?.indexedSymbols ?? 0,
+                    ...(indexes?.some(index => index.building) ? {indexBuilding: true} : {}),
                     symbols: result?.symbols ?? [],
                 });
             })

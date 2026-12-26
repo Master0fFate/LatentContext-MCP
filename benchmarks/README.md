@@ -101,6 +101,63 @@ This measures how much of the original definition index survives removing filena
 
 For timing, put the two pinned checkouts under `LC_LAB` and run `python3 benchmarks/coding/index_timing.py /path/to/old/latentcontext /path/to/new/latentcontext`. It alternates binary order over four trials. The cold measurement includes process launch, initialization, indexing and the first lookup. Each warm measurement averages the next 15 lookups on that same process. A fresh data directory isolates the index cache. OS disk caching and runner load can still affect results.
 
+## Cold startup
+
+Median time to the first exact lookup fell **42.3–72.8%** from v4.2.2 across four repositories. It was **47.5–57.3%** below v4.2.0, the last version before automatic language detection.
+
+#### First lookup
+
+| Repository | Tracked files | Exact query | v4.2.0 | v4.2.2 | v4.2.3 | vs v4.2.2 |
+| --- | ---: | --- | ---: | ---: | ---: | ---: |
+| [date-fns](https://github.com/date-fns/date-fns/tree/a9739fb3e5384a810e90d7376446f6d84ecc5029) | 2,070 | `minutesToHours` | 2.76 s | 2.52 s | **1.45 s** | −42.3% |
+| [es-toolkit](https://github.com/toss/es-toolkit/tree/bc7eb4fb5ed9cf22b2daa6c8817686c64da62e1a) | 4,916 | `meanBy` | 3.25 s | 3.58 s | **1.63 s** | −54.4% |
+| [Prettier](https://github.com/prettier/prettier/tree/4ff5dc540fa09b25fb0c02709d227af5ca53cfbf) | 8,734 | `formatWithCursor` | 3.95 s | 5.52 s | **1.68 s** | −69.5% |
+| [Django](https://github.com/django/django/tree/15883bc669303242742a81f06958175dddbb66de) | 6,894 | `get_object_or_404` | 6.14 s | 10.06 s | **2.73 s** | −72.8% |
+
+The requested definitions arrived while the index was building in 24 of 24 v4.2.3 runs. The returned paths and line ranges matched all 15 warm lookups in each run. Completed file and symbol counts matched v4.2.2 on all four repositories.
+
+#### Time through the first source response
+
+Time from launch through the next `source` response fell 12.1% on Prettier and rose 0.8% on Django, 6.2% on es-toolkit and 20.9% on date-fns compared with v4.2.2. The file and symbol counts below are for the two detection-enabled builds.
+
+| Repository | Indexed files | Symbols | v4.2.0 | v4.2.2 | v4.2.3 | vs v4.2.2 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| date-fns | 1,819 | 5,069 | 2.77 s | 2.52 s | 3.05 s | +20.9% |
+| es-toolkit | 2,051 | 3,426 | 3.25 s | 3.59 s | 3.81 s | +6.2% |
+| Prettier | 5,724 | 10,003 | 3.96 s | 5.52 s | 4.85 s | -12.1% |
+| Django | 2,941 | 45,052 | 6.14 s | 10.07 s | 10.15 s | +0.8% |
+
+#### Warm lookup
+
+| Repository | v4.2.0 | v4.2.2 | v4.2.3 |
+| --- | ---: | ---: | ---: |
+| date-fns | 2.05 ms | 0.95 ms | 1.39 ms |
+| es-toolkit | 1.89 ms | 1.76 ms | 1.67 ms |
+| Prettier | 1.64 ms | 1.33 ms | 1.35 ms |
+| Django | 1.58 ms | 1.29 ms | 1.94 ms |
+
+### What the clock measures
+
+- **First lookup** runs from just before launching the Linux x64 executable through MCP initialization and the first exact `code_explore` lookup. The full profile is enabled. Each process starts with a fresh home and data directory. OS file caches remain in place.
+- **Graph response** uses the same start time and ends when the next `source` request returns. It includes both calls and source rendering. This exposes the cost of finishing background work. It does not time a standalone `source` request or writing the cache to disk.
+- **Warm lookup** averages the next 15 exact lookups within each process. Tables show the median of six processes per build and repository. Percent changes use unrounded medians. These are server measurements, independent of model generation or agent repair time.
+
+The first exact batch can use the fast path on an empty index with at least 512 eligible files when a watcher is available. The request must arrive during initial enumeration, contain up to eight distinct names of 3–120 characters each and fit in 512 characters. A byte scan prioritizes paths that can contain a definition or reference. Tree-sitter still validates matching files, including files with unusual or misleading suffixes. A broad query or a request that arrives later can wait for more work.
+
+### Reproduce
+
+Use the linked revisions in clean checkouts named `date-fns`, `es-toolkit`, `prettier` and `django` under one directory. The [harness](coding/cold.py) checks revisions, verifies the expected implementation path, compares all returned definition locations against the warm replies and checks final index sizes and lookup locations across detection-enabled builds. v4.2.0 predates automatic detection, so its coverage can differ.
+
+```sh
+for cycle in 1 2; do
+  python3 benchmarks/coding/cold.py --cycle "$cycle" --root /path/to/checkouts \
+    /path/to/v4.2.0/latentcontext /path/to/v4.2.2/latentcontext /path/to/v4.2.3/latentcontext
+done > benchmarks/cold-v4.2.3.jsonl
+python3 benchmarks/coding/cold_chart.py
+```
+
+The [72 trials](cold-v4.2.3.jsonl) used the published v4.2.0 and v4.2.2 executables and a local Bun 1.5.0 build of the v4.2.3 release candidate on Debian 13, AMD EPYC 9V74, with a four-CPU quota. The final build also fixes directory watching on subsequent Linux rescans. The second cycle reverses the order of the three builds before rotation so each project sees all six orders. Host load varied. Each project uses one exact query, so results will vary with symbol popularity, project layout and disk speed.
+
 ## Session memory retrieval
 
 Run `bun run benchmark:retrieval` for the default workload of 384 working notes and 128 summaries. Each retrieval has an 8,000-token budget. The benchmark disables embeddings, performs one warm-up and times the next 15 retrievals.

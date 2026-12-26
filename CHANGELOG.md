@@ -4,6 +4,12 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [4.2.3] - 2026-12-26
+
+- Prioritize exact names during cold indexing. Report `indexBuilding` with progress counts in early responses and wait for the complete index on misses and graph searches.
+- Group worker batches by grammar hint, balance large files across batches and avoid repeated checks of file headers. Keep automatic language detection enabled.
+- Measure startup, graph-dependent responses and repeated lookups on four pinned repositories. Include the raw MCP measurements in the release.
+
 ## [4.2.2] - 2026-12-26
 
 - Consolidate the release, benchmark and quick-start work on `main`. Keep the Bun standalone distribution for Linux, macOS and Windows.
@@ -193,6 +199,7 @@ release. Tool names and schemas from 2.x are unchanged.
 
 - Storage isolation and stdio hardening.
 
+[4.2.3]: https://github.com/Master0fFate/LatentContext-MCP/compare/v4.2.2...v4.2.3
 [4.2.2]: https://github.com/Master0fFate/LatentContext-MCP/compare/v4.2.1...v4.2.2
 [4.2.1]: https://github.com/Master0fFate/LatentContext-MCP/compare/v4.2.0...v4.2.1
 [4.2.0]: https://github.com/Master0fFate/LatentContext-MCP/compare/v4.1.1...v4.2.0

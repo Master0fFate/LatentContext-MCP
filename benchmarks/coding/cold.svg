@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="448" viewBox="0 0 1120 448" role="img">
+<title>Median time from launch to the first exact lookup in seconds</title>
+<rect x="1" y="1" width="1118" height="446" rx="17" fill="#090909" stroke="#333"/>
+<g font-family="Geist, Inter, Arial, sans-serif">
+<text x="32" y="50" text-anchor="start" fill="#ededed" font-size="28" font-weight="600">Cold start to first exact lookup</text>
+<text x="1088" y="48" text-anchor="end" fill="#adadad" font-size="17" font-weight="400">Median seconds  ·  Lower is better</text>
+<path d="M1 78H1119 M1 381H1119" stroke="#333"/>
+<text x="181" y="118" text-anchor="middle" fill="#adadad" font-size="15" font-weight="400" font-family="Geist Mono, Consolas, monospace">0s</text>
+<path d="M181 137V357" stroke="#292929" stroke-dasharray="3 4"/>
+<text x="290" y="118" text-anchor="middle" fill="#adadad" font-size="15" font-weight="400" font-family="Geist Mono, Consolas, monospace">3s</text>
+<path d="M290 137V357" stroke="#292929" stroke-dasharray="3 4"/>
+<text x="399" y="118" text-anchor="middle" fill="#adadad" font-size="15" font-weight="400" font-family="Geist Mono, Consolas, monospace">6s</text>
+<path d="M399 137V357" stroke="#292929" stroke-dasharray="3 4"/>
+<text x="508" y="118" text-anchor="middle" fill="#adadad" font-size="15" font-weight="400" font-family="Geist Mono, Consolas, monospace">9s</text>
+<path d="M508 137V357" stroke="#292929" stroke-dasharray="3 4"/>
+<text x="617" y="118" text-anchor="middle" fill="#adadad" font-size="15" font-weight="400" font-family="Geist Mono, Consolas, monospace">12s</text>
+<path d="M617 137V357" stroke="#292929" stroke-dasharray="3 4"/>
+<g transform="translate(669.0 112)" fill="#b2b2b2" stroke="#090909" stroke-width="1.5"><path d="M0 -8L8 0L0 8L-8 0Z"/></g>
+<text x="684" y="118" text-anchor="start" fill="#b2b2b2" font-size="16" font-weight="500">v4.2.0</text>
+<g transform="translate(775.0 112)" fill="#70b8ff" stroke="#090909" stroke-width="1.5"><rect x="-6" y="-6" width="12" height="12" rx="1"/></g>
+<text x="790" y="118" text-anchor="start" fill="#70b8ff" font-size="16" font-weight="500">v4.2.2</text>
+<g transform="translate(881.0 112)" fill="#52e0b5" stroke="#090909" stroke-width="1.5"><circle r="7"/></g>
+<text x="896" y="118" text-anchor="start" fill="#52e0b5" font-size="16" font-weight="500">v4.2.3</text>
+<text x="1087" y="118" text-anchor="end" fill="#adadad" font-size="16" font-weight="400">vs v4.2.2</text>
+<text x="32" y="167" text-anchor="start" fill="#ededed" font-size="19" font-weight="500">date-fns</text>
+<path d="M233.8 160H281.4" stroke="#666" stroke-width="2"/>
+<g transform="translate(281.4 160)" fill="#b2b2b2" stroke="#090909" stroke-width="1.5"><path d="M0 -8L8 0L0 8L-8 0Z"/></g>
+<text x="734" y="167" text-anchor="end" fill="#b2b2b2" font-size="19" font-weight="500" font-family="Geist Mono, Consolas, monospace">2.76</text>
+<g transform="translate(272.5 160)" fill="#70b8ff" stroke="#090909" stroke-width="1.5"><rect x="-6" y="-6" width="12" height="12" rx="1"/></g>
+<text x="840" y="167" text-anchor="end" fill="#70b8ff" font-size="19" font-weight="500" font-family="Geist Mono, Consolas, monospace">2.52</text>
+<g transform="translate(233.8 160)" fill="#52e0b5" stroke="#090909" stroke-width="1.5"><circle r="7"/></g>
+<text x="946" y="167" text-anchor="end" fill="#52e0b5" font-size="19" font-weight="500" font-family="Geist Mono, Consolas, monospace">1.45</text>
+<text x="1088" y="167" text-anchor="end" fill="#52e0b5" font-size="19" font-weight="600" font-family="Geist Mono, Consolas, monospace">−42.3%</text>
+<text x="32" y="225" text-anchor="start" fill="#ededed" font-size="19" font-weight="500">es-toolkit</text>
+<path d="M240.3 218H311.2" stroke="#666" stroke-width="2"/>
+<g transform="translate(299.0 218)" fill="#b2b2b2" stroke="#090909" stroke-width="1.5"><path d="M0 -8L8 0L0 8L-8 0Z"/></g>
+<text x="734" y="225" text-anchor="end" fill="#b2b2b2" font-size="19" font-weight="500" font-family="Geist Mono, Consolas, monospace">3.25</text>
+<g transform="translate(311.2 218)" fill="#70b8ff" stroke="#090909" stroke-width="1.5"><rect x="-6" y="-6" width="12" height="12" rx="1"/></g>
+<text x="840" y="225" text-anchor="end" fill="#70b8ff" font-size="19" font-weight="500" font-family="Geist Mono, Consolas, monospace">3.58</text>
+<g transform="translate(240.3 218)" fill="#52e0b5" stroke="#090909" stroke-width="1.5"><circle r="7"/></g>
+<text x="946" y="225" text-anchor="end" fill="#52e0b5" font-size="19" font-weight="500" font-family="Geist Mono, Consolas, monospace">1.63</text>
+<text x="1088" y="225" text-anchor="end" fill="#52e0b5" font-size="19" font-weight="600" font-family="Geist Mono, Consolas, monospace">−54.4%</text>
+<text x="32" y="283" text-anchor="start" fill="#ededed" font-size="19" font-weight="500">Prettier</text>
+<path d="M242.2 276H381.5" stroke="#666" stroke-width="2"/>
+<g transform="translate(324.4 276)" fill="#b2b2b2" stroke="#090909" stroke-width="1.5"><path d="M0 -8L8 0L0 8L-8 0Z"/></g>
+<text x="734" y="283" text-anchor="end" fill="#b2b2b2" font-size="19" font-weight="500" font-family="Geist Mono, Consolas, monospace">3.95</text>
+<g transform="translate(381.5 276)" fill="#70b8ff" stroke="#090909" stroke-width="1.5"><rect x="-6" y="-6" width="12" height="12" rx="1"/></g>
+<text x="840" y="283" text-anchor="end" fill="#70b8ff" font-size="19" font-weight="500" font-family="Geist Mono, Consolas, monospace">5.52</text>
+<g transform="translate(242.2 276)" fill="#52e0b5" stroke="#090909" stroke-width="1.5"><circle r="7"/></g>
+<text x="946" y="283" text-anchor="end" fill="#52e0b5" font-size="19" font-weight="500" font-family="Geist Mono, Consolas, monospace">1.68</text>
+<text x="1088" y="283" text-anchor="end" fill="#52e0b5" font-size="19" font-weight="600" font-family="Geist Mono, Consolas, monospace">−69.5%</text>
+<text x="32" y="341" text-anchor="start" fill="#ededed" font-size="19" font-weight="500">Django</text>
+<path d="M280.3 334H546.6" stroke="#666" stroke-width="2"/>
+<g transform="translate(403.9 334)" fill="#b2b2b2" stroke="#090909" stroke-width="1.5"><path d="M0 -8L8 0L0 8L-8 0Z"/></g>
+<text x="734" y="341" text-anchor="end" fill="#b2b2b2" font-size="19" font-weight="500" font-family="Geist Mono, Consolas, monospace">6.14</text>
+<g transform="translate(546.6 334)" fill="#70b8ff" stroke="#090909" stroke-width="1.5"><rect x="-6" y="-6" width="12" height="12" rx="1"/></g>
+<text x="840" y="341" text-anchor="end" fill="#70b8ff" font-size="19" font-weight="500" font-family="Geist Mono, Consolas, monospace">10.06</text>
+<g transform="translate(280.3 334)" fill="#52e0b5" stroke="#090909" stroke-width="1.5"><circle r="7"/></g>
+<text x="946" y="341" text-anchor="end" fill="#52e0b5" font-size="19" font-weight="500" font-family="Geist Mono, Consolas, monospace">2.73</text>
+<text x="1088" y="341" text-anchor="end" fill="#52e0b5" font-size="19" font-weight="600" font-family="Geist Mono, Consolas, monospace">−72.8%</text>
+<text x="32" y="422" text-anchor="start" fill="#adadad" font-size="16" font-weight="400">6 fresh processes per build and project  ·  Linux x64  ·  Full MCP profile</text>
+<text x="1088" y="422" text-anchor="end" fill="#ededed" font-size="15" font-weight="600" font-family="Geist Mono, Consolas, monospace">LATENT CONTEXT</text>
+</g></svg>

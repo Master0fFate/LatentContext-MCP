@@ -89,6 +89,7 @@ function syntax(s: string, hint?: LanguageId): LanguageId | undefined {
 
 export function declaredLanguage(source: string): LanguageId | undefined {
     const header = source.slice(0, 512).replace(/^\uFEFF/, "");
+    if (!header.startsWith("#!") && !header.includes("-*-") && !header.includes(":")) return;
     return interpreter(header.split("\n", 1)[0]) ?? modeline(header);
 }
 
@@ -96,9 +97,11 @@ export function detectLanguage(path: string, source: string, indexed?: LanguageI
     const override = mappedLanguage(path);
     if (override) return override;
     const hint = indexed ?? languageForPath(path);
+    return declaredLanguage(source) ?? inferSyntax(source, hint);
+}
+
+export function inferSyntax(source: string, hint?: LanguageId): LanguageId | undefined {
     const head = source.slice(0, 8192).replace(/^\uFEFF/, "");
-    const declared = declaredLanguage(head);
-    if (declared) return declared;
     if (/^\s*(?:\{\s*"|\[\s*[{"]|<!doctype\s|<html\b)/i.test(head)) return hint;
     // A module docstring may include Markdown fences or reStructuredText
     // underlines. Ignore those when looking for declarations after it.

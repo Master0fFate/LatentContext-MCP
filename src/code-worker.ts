@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parentPort } from "node:worker_threads";
-import { declaredLanguage, detectLanguage } from "./code-detect.js";
+import { declaredLanguage, inferSyntax } from "./code-detect.js";
 import { languageForPath, mappedLanguage, type LanguageId } from "./code-languages.js";
 import { probeSource, type ParsedFile } from "./code-parser.js";
 import { searchText, type TextRequest } from "./code-text.js";
@@ -9,6 +9,7 @@ import { scanTree } from "./code-scan.js";
 
 export interface ParseItem {
     path: string;
+    size: number;
 }
 
 export interface IndexedSource extends ParsedFile {
@@ -16,6 +17,7 @@ export interface IndexedSource extends ParsedFile {
 }
 
 export type WorkerTask =
+    | { kind: "priority"; root: string; paths: string[]; names: string[] }
     | { kind: "text"; root: string; request: TextRequest }
     | { kind: "scan"; root: string; maxFiles: number; candidates?: { scope: string; names: string[] } }
     | { kind: "parse"; root: string; files: ParseItem[] };
@@ -42,7 +44,7 @@ async function parseFile(root: string, path: string): Promise<IndexedSource | nu
         (!declared || declared === hint)))) {
         return { lang: hint, ...original.parsed };
     }
-    const inferred = declared ?? detectLanguage(path, source, hint);
+    const inferred = declared ?? inferSyntax(source, hint);
     if (inferred && inferred !== hint) {
         const candidate = await probeSource(inferred, source);
         if (candidate?.valid) return { lang: inferred, ...candidate.parsed };
@@ -52,7 +54,7 @@ async function parseFile(root: string, path: string): Promise<IndexedSource | nu
             if (original?.valid && (hint === "typescript" || hint === "tsx")) {
                 return { lang: hint, ...original.parsed };
             }
-            const dialect = await probeSource("tsx", source);
+            const dialect = hint === "tsx" ? original : await probeSource("tsx", source, false);
             if (dialect?.valid) return { lang: "tsx", ...dialect.parsed };
         }
         // Explicit interpreter lines and ES modules with multiple independent
@@ -66,7 +68,7 @@ async function parseFile(root: string, path: string): Promise<IndexedSource | nu
     return hint && original ? { lang: hint, ...original.parsed } : null;
 }
 
-export async function parseFiles(root: string, files: readonly ParseItem[]): Promise<Array<IndexedSource | null>> {
+export async function parseFiles(root: string, files: readonly { path: string }[]): Promise<Array<IndexedSource | null>> {
     const results: Array<IndexedSource | null> = [];
     for (const file of files) {
         try {
@@ -80,6 +82,19 @@ export async function parseFiles(root: string, files: readonly ParseItem[]): Pro
 
 parentPort?.on("message", (task: WorkerTask) => {
     const work = Promise.resolve().then(async () => {
+        if (task.kind === "priority") {
+            // Every captured definition and reference is a literal substring of
+            // the file. Check bytes before decoding or loading a grammar.
+            const needles = task.names.map(name => Buffer.from(name));
+            return task.paths.filter(path => {
+                try {
+                    const bytes = readFileSync(join(task.root, path));
+                    return needles.some(needle => bytes.includes(needle));
+                } catch {
+                    return true; // Let the regular parser retry transient failures.
+                }
+            });
+        }
         if (task.kind === "scan") {
             const result = scanTree(task.root, "", task.maxFiles);
             if (task.candidates) {

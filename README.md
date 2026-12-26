@@ -64,7 +64,7 @@ Everything runs in-process over stdio. No database server, no native build step,
 
 ## Quick start
 
-1. Download the [latest GitHub release](https://github.com/Master0fFate/LatentContext-MCP/releases/latest) for Windows x64, Linux x64 (glibc), or macOS on Apple Silicon. Choose the archive named `latentcontext-v4.2.2-…` for your platform.
+1. Download the [latest GitHub release](https://github.com/Master0fFate/LatentContext-MCP/releases/latest) for Windows x64, Linux x64 (glibc), or macOS on Apple Silicon. Choose the archive named `latentcontext-v4.2.3-…` for your platform.
 2. Extract `latentcontext` or `latentcontext.exe` to a permanent location. The archive includes the runtime. No separate package manager, Node.js or Bun installation is required.
 3. Set your MCP host's command to the absolute path and restart the host. On Windows, for example, use `C:/Tools/LatentContext/latentcontext.exe`.
 
@@ -144,6 +144,8 @@ code_explore { "query": "src/server.ts" }
 
 `edit` is a read-only view. It resolves exact names independently, preserves file paths and line numbers and reports missing names. Omit `contains` for the definition body. Use `source` when the surrounding logic matters.
 
+**First lookup.** On a fresh index with at least 512 eligible files, send an exact `lookup`, `callers` or `edit` during the initial scan. LatentContext checks all eligible paths for the requested names and parses matching files first. The default profile can return `structuredContent.indexBuilding: true` while other files are still being parsed. File and symbol counts then reflect progress. Missing names, fuzzy searches and `source` wait for the full graph.
+
 **Code-only setup.** Add `"env": {"LATENTCONTEXT_CODE_ONLY":"1"}` alongside `command` for agents that need only `code_explore`. This skips memory database startup, omits structured metadata and loads the project graph on demand. A scoped first edit parses candidate files only. The default profile keeps all 11 tools.
 
 A real response for `"referencesTo resolveRef"` on this repository, trimmed for length:
@@ -179,6 +181,14 @@ referencesTo ← impactOf src/code-explore.ts:212, explore src/code-explore.ts:3
 ```
 
 ### Performance
+
+#### Cold startup
+
+Median time to the first exact lookup fell **42.3–72.8%** from v4.2.2 across four repositories. It was **47.5–57.3%** below v4.2.0, the last version before automatic language detection. Time from launch through the next `source` response fell 12.1% on Prettier and rose 0.8% on Django, 6.2% on es-toolkit and 20.9% on date-fns compared with v4.2.2. [Timings and methodology](benchmarks/README.md#cold-startup) · [Raw trials](benchmarks/cold-v4.2.3.jsonl)
+
+![Median seconds from process launch to the first exact lookup across four repositories](benchmarks/coding/cold.svg)
+
+#### Two-file repairs
 
 Three models each attempted four seeded, two-file repairs in date-fns and es-toolkit with each tool. The models searched for named functions, submitted patches and could retry once after a failure. The harness ran focused tests. Totals include failed attempts and all model turns.
 

@@ -101,3 +101,105 @@ test("MCP uses the host project with no extension mappings, refreshes after edit
         await removeServerDirectory(dir);
     }
 });
+
+test("a cold exact batch includes disguised definitions and callers before the graph is ready", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "lc-cold-"));
+    const cache = join(dir, ".latentcontext");
+    const open = () => new CodeIndex(dir, cache);
+    let index = open();
+    try {
+        for (let i = 0; i < 600; i++) {
+            writeFileSync(join(dir, "extra" + i + ".ts"), "export function extra" + i + "() { return 1 }");
+        }
+        writeFileSync(join(dir, "run"), "def launch():\n    return café()\n");
+        writeFileSync(join(dir, "api.ts"), "#!/usr/bin/env python3\ndef café():\n    return 17\n");
+        writeFileSync(join(dir, "jobs.odd"), "def retry():\n    return café()\n");
+        writeFileSync(join(dir, "secret.key"), "def café(): pass");
+        writeFileSync(join(dir, ".gitignore"), "private.py\n");
+        writeFileSync(join(dir, "private.py"), "def café(): pass");
+        const warmup = index.ready();
+        const exact = index.readyFor(["café", "retry"]);
+        assert.ok(index.building);
+        await exact;
+        const facts = () => ({
+            defs: [...index.defsByName.get("café") ?? []].map(s => s.file.path),
+            calls: [...index.refsByName.get("café") ?? []].map(r => r.from?.name).sort(),
+        });
+        const early = facts();
+        assert.deepEqual(early, {defs: ["api.ts"], calls: ["launch", "retry"]});
+        assert.ok(index.defsByName.has("retry"));
+        await index.readyFor(["extra599"]);
+        await warmup;
+        assert.ok(!index.building);
+        assert.equal(index.files.size, 603);
+        assert.ok(index.defsByName.has("extra599"));
+        assert.deepEqual(facts(), early);
+        index.close();
+        writeFileSync(join(dir, "api.ts"), "def replacement(): pass");
+        index = open();
+        await index.readyFor(["café"]);
+        assert.ok(!index.defsByName.has("café"));
+        assert.ok(index.defsByName.has("replacement"));
+        assert.equal(index.files.size, 603);
+    } finally {
+        index.close();
+        shutdownPool();
+        await removeServerDirectory(dir);
+    }
+});
+
+test("a cold miss waits for fuzzy matches from files outside the candidate set", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "lc-cold-miss-"));
+    const client = new Client({name: "cold-miss", version: "1"});
+    try {
+        for (let i = 0; i < 520; i++) {
+            writeFileSync(join(dir, i + ".py"), "def accountTotal" + i + "(): pass\n");
+        }
+        await client.connect(new StdioClientTransport({
+            command: process.env.LC_BINARY || process.execPath,
+            args: process.env.LC_BINARY ? [] : [resolve("src/index.ts")],
+            cwd: dir,
+            env: { LATENTCONTEXT_CODE_ROOT: dir, LATENTCONTEXT_DATA_DIR: join(dir, ".latentcontext") },
+        }));
+        const response = await client.callTool({
+            name: "code_explore", arguments: {mode: "lookup", query: "AccountTotal519"},
+        });
+        assert.ok(!response.isError, JSON.stringify(response.content));
+        assert.equal((response.structuredContent as Record<string, unknown>).indexedFiles, 520);
+        assert.equal((response.structuredContent as Record<string, unknown>).indexBuilding, undefined);
+        assert.match((response.content as {text: string}[])[0].text, /accountTotal519/);
+    } finally {
+        await client.close();
+        await removeServerDirectory(dir);
+    }
+});
+
+test("a rescan watches directories that become visible after an ignore change", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "lc-unignore-"));
+    const index = new CodeIndex(dir, join(dir, ".latentcontext"));
+    try {
+        mkdirSync(join(dir, "lib"));
+        const file = join(dir, "lib", "run.py");
+        writeFileSync(file, "def original(): pass");
+        writeFileSync(join(dir, ".gitignore"), "lib/\n");
+        await index.ready();
+        assert.equal(index.files.size, 0);
+        async function waitFor(name: string) {
+            for (let n = 0; n < 60; n++) {
+                await Bun.sleep(50);
+                await index.ready();
+                if (index.defsByName.has(name)) return;
+            }
+            assert.fail("Missing definition after filesystem change: " + name);
+        }
+        writeFileSync(join(dir, ".gitignore"), "");
+        await waitFor("original");
+        writeFileSync(file, "def replacement(): pass");
+        await waitFor("replacement");
+        assert.ok(!index.defsByName.has("original"));
+    } finally {
+        index.close();
+        shutdownPool();
+        await removeServerDirectory(dir);
+    }
+});

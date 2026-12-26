@@ -310,7 +310,7 @@ export function bounded(text: string, budget: number): string {
     return truncateToTokenBudget(text, budget - 10).text + "\n… truncated";
 }
 
-function exactMatches(indexes: readonly CodeIndex[], query: string): CodeSymbol[] | undefined {
+export function exactMatches(indexes: readonly CodeIndex[], query: string): CodeSymbol[] | undefined {
     const names = query.trim().split(/[\s,]+/);
     const matches = new Set<CodeSymbol>();
     for (const token of names) {

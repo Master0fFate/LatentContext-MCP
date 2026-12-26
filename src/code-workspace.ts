@@ -4,6 +4,7 @@ import { delimiter, isAbsolute, join, parse, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { RootsListChangedNotificationSchema } from "@modelcontextprotocol/sdk/types.js";
+import { exactMatches } from "./code-explore.js";
 import { CodeIndex } from "./code-index.js";
 import { shutdownPool } from "./code-pool.js";
 import { getConfig } from "./config.js";
@@ -62,7 +63,7 @@ export async function resolveCodeRoots(server: Server, explicit?: string): Promi
     return cwd && PROJECT_MARKERS.some((marker) => existsSync(join(cwd, marker))) ? [cwd] : [];
 }
 
-export async function getCodeIndexes(roots: readonly string[]): Promise<CodeIndex[]> {
+export async function getCodeIndexes(roots: readonly string[], exactQuery?: string): Promise<CodeIndex[]> {
     const cacheDir = join(getConfig().storage.dataDir, "code-index");
     const selected = roots.map((root) => {
         let index = indexes.get(root);
@@ -72,7 +73,16 @@ export async function getCodeIndexes(roots: readonly string[]): Promise<CodeInde
         }
         return index;
     });
-    await Promise.all(selected.map((index) => index.ready()));
+    if (exactQuery && exactQuery.length <= 512) {
+        const tokens = exactQuery.trim().split(/[\s,]+/);
+        const names = [...new Set(tokens.map(s => s.split(/\.|::|#|->/).at(-1)!))];
+        if (names.length <= 8 && names.every(name => name.length >= 3 && name.length <= 120)) {
+            await Promise.all(selected.map(index => index.readyFor(names)));
+            // A missing name triggers fuzzy ranking, which needs the full vocabulary.
+            if (!selected.some(index => index.building) || exactMatches(selected, exactQuery)) return selected;
+        }
+    }
+    await Promise.all(selected.map(index => index.ready()));
     return selected;
 }
 

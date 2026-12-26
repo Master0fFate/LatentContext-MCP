@@ -89,8 +89,9 @@ jobs:
           test "$(ls latentcontext-v* | wc -l)" -eq 3
           sha256sum latentcontext-v* > SHA256SUMS
           assets=(latentcontext-v* SHA256SUMS)
-          result="../benchmarks/retrieval-${GITHUB_REF_NAME}.jsonl"
-          if [[ -f "$result" ]]; then assets+=("$result"); fi
+          for result in ../benchmarks/{retrieval,cold}-"${GITHUB_REF_NAME}.jsonl"; do
+            if [[ -f "$result" ]]; then assets+=("$result"); fi
+          done
           gh release create "$GITHUB_REF_NAME" --verify-tag --latest \
             --title "LatentContext MCP ${GITHUB_REF_NAME} · Standalone" \
             --notes-file "../releases/${GITHUB_REF_NAME}.md" \
