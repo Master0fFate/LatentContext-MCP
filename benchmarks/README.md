@@ -79,3 +79,24 @@ Each model ran on its own GitHub-hosted Linux CPU runner. All four methods rotat
 The optional profile reduces input definition tokens by **80.2%** versus the previous full suite by omitting review and memory. The default profile grows by 112 tokens. These cl100k counts describe separate representations. Hosts decide what to send to their model. No discovery savings were added to the agent totals.
 
 Run `LC_PREVIOUS=/path/to/old/latentcontext bun benchmarks/coding/profile.ts` with the new build in `dist/`. [Raw discovery data](coding/discovery.jsonl) · [Earlier navigation and memory benchmarks](https://github.com/Master0fFate/LatentContext-MCP/tree/v4.1.1/benchmarks). The earlier 11.6% measured a different navigation task and model.
+
+## Automatic language detection
+
+[Run the filename-blind check](detection.ts) with `bun benchmarks/detection.ts /path/to/checkout`. The benchmark first uses the built-in extension table to parse each eligible file. It copies identical bytes to a temporary directory under a numeric name with no extension, then uses the automatic indexer. A match means the **same symbol name and start line in the same file**. Duplicates at a single location count once. Missed and additional definitions are reported separately.
+
+| Project | Files | Reference definitions | Recovered | Extra |
+| --- | ---: | ---: | ---: | ---: |
+| [Flask](https://github.com/pallets/flask/tree/3.1.2) | 84 | 1,709 | 1,709 | 0 |
+| [Requests](https://github.com/psf/requests/tree/v2.32.5) | 36 | 855 | 855 | 0 |
+| [Express](https://github.com/expressjs/express/tree/v5.1.0) | 142 | 285 | 285 | 0 |
+| [date-fns](https://github.com/date-fns/date-fns/tree/a9739fb3e5384a810e90d7376446f6d84ecc5029) | 1,819 | 5,069 | 5,069 | 0 |
+| [es-toolkit](https://github.com/toss/es-toolkit/tree/bc7eb4fb5ed9cf22b2daa6c8817686c64da62e1a) | 2,049 | 3,411 | 3,411 | 0 |
+| [Code Index MCP](https://github.com/johnhuang316/code-index-mcp/tree/543f028442d98109f8835c42e22b13f870b71be7) | 173 | 1,987 | 1,964 | 0 |
+| [ast-grep MCP](https://github.com/ast-grep/ast-grep-mcp/tree/db0ab0969b4f7e69f6a6fc4362313008a5811db1) | 4 | 91 | 91 | 0 |
+| **Total** | 4,307 | 13,407 | 13,384 | 0 |
+
+The first five repositories informed development. For example, the [first check of Flask, Requests and Express](coding/detection-initial.jsonl) exposed Python docstrings that resembled Markdown and JavaScript strings that resembled PowerShell commands. The last two projects were added as further checks. [Detailed final counts and example misses](coding/detection.jsonl).
+
+This measures how much of the original definition index survives removing filename information. Related languages can produce the same symbols, and the original index can itself miss definitions. The counts do not measure exact language identification, call-graph precision or the handling of arbitrary prose. Files without a built-in filename mapping are outside this comparison. Separate [parser fixtures](../tests/navigation.test.ts) exercise all 19 grammars with custom suffixes, and [stdio tests](../tests/detection.test.ts) cover an extensionless script, a misleading filename, live changes and text fallback.
+
+For timing, put the two pinned checkouts under `LC_LAB` and run `python3 benchmarks/coding/index_timing.py /path/to/old/latentcontext /path/to/new/latentcontext`. It alternates binary order over four trials. The cold measurement includes process launch, initialization, indexing and the first lookup. Each warm measurement averages the next 15 lookups on that same process. A fresh data directory isolates the index cache. OS disk caching and runner load can still affect results.

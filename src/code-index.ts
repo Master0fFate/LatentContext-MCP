@@ -1,14 +1,14 @@
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, statSync, watch, writeFileSync, type FSWatcher } from "node:fs";
+import { mkdirSync, readFileSync, lstatSync, watch, writeFileSync, type FSWatcher } from "node:fs";
 import { rename, writeFile } from "node:fs/promises";
 import manifest from "../package.json" with { type: "json" };
 import { dirname, join, sep } from "node:path";
 import { deserialize, serialize } from "node:v8";
-import { extensionConfig, languageForPath, REF_KINDS, SYMBOL_KINDS, type LanguageId, type RefKind, type SymbolKind } from "./code-languages.js";
-import type { ParsedFile, RefTuple, SymbolTuple } from "./code-parser.js";
+import { extensionConfig, REF_KINDS, SYMBOL_KINDS, type LanguageId, type RefKind, type SymbolKind } from "./code-languages.js";
+import type { RefTuple, SymbolTuple } from "./code-parser.js";
 import { parseInWorkers, scanInWorker } from "./code-pool.js";
-import { IGNORED_DIRS, isPathIgnored, MAX_FILE_BYTES, scanTree, type ScanEntry } from "./code-scan.js";
-import { parseFiles, type ParseItem } from "./code-worker.js";
+import { IGNORED_DIRS, isPathIgnored, MAX_FILE_BYTES, scanTree, validProjectPath, type ScanEntry } from "./code-scan.js";
+import { parseFiles, type IndexedSource, type ParseItem } from "./code-worker.js";
 import { log } from "./logger.js";
 
 export interface CodeSymbol {
@@ -48,9 +48,10 @@ interface CachePayload {
     version: string;
     root: string;
     files: CachedFile[];
+    skipped: ScanEntry[];
 }
 
-const CACHE_VERSION = manifest.version + ":" + extensionConfig;
+const CACHE_VERSION = manifest.version + ":detect1:" + extensionConfig;
 const MAX_FILES = 200_000;
 const INLINE_PARSE_LIMIT = 128;
 const MAX_DIRTY = 4_000;
@@ -92,6 +93,8 @@ export class CodeIndex {
     readonly refsByName = new Map<string, Set<CodeRef>>();
     symbolCount = 0;
 
+    // Cache metadata only for non-code, including files with no usable grammar.
+    private readonly skipped = new Map<string, ScanEntry>();
     private readonly cachePath: string;
     private readonly dirty = new Set<string>();
     private readonly dirWatchers = new Map<string, FSWatcher>();
@@ -163,11 +166,11 @@ export class CodeIndex {
         const changed: ScanEntry[] = [];
         for (const entry of files) {
             seen.add(entry.path);
-            const current = this.files.get(entry.path);
+            const current = this.files.get(entry.path) ?? this.skipped.get(entry.path);
             if (!current || current.mtimeMs !== entry.mtimeMs || current.size !== entry.size) changed.push(entry);
         }
         let removed = 0;
-        for (const path of [...this.files.keys()]) {
+        for (const path of [...this.files.keys(), ...this.skipped.keys()]) {
             if (!seen.has(path)) {
                 this.remove(path);
                 removed++;
@@ -186,22 +189,20 @@ export class CodeIndex {
         const changed: ScanEntry[] = [];
         let removed = 0;
         for (const path of paths) {
-            const stats = statSync(join(this.root, path), { throwIfNoEntry: false });
-            if (!stats) {
+            const full = join(this.root, path);
+            const stats = lstatSync(full, { throwIfNoEntry: false });
+            if (!stats || stats.isSymbolicLink() || !validProjectPath(path) || isPathIgnored(this.root, path)) {
                 removed += this.removeTree(path);
             } else if (stats.isDirectory()) {
-                if (isPathIgnored(this.root, path)) continue;
                 const { files, dirs } = scanTree(this.root, path);
                 for (const entry of files) {
-                    const current = this.files.get(entry.path);
+                    const current = this.files.get(entry.path) ?? this.skipped.get(entry.path);
                     if (!current || current.mtimeMs !== entry.mtimeMs || current.size !== entry.size) changed.push(entry);
                 }
                 if (!RECURSIVE_WATCH) this.watchDirs(dirs);
             } else if (stats.isFile()) {
-                const current = this.files.get(path);
-                if (current && current.mtimeMs === stats.mtimeMs && current.size === stats.size) continue;
-                if (!languageForPath(path) || stats.size > MAX_FILE_BYTES || isPathIgnored(this.root, path)) {
-                    if (current) removed += this.removeTree(path);
+                if (stats.size > MAX_FILE_BYTES) {
+                    removed += this.removeTree(path);
                     continue;
                 }
                 changed.push({ path, mtimeMs: stats.mtimeMs, size: stats.size });
@@ -213,12 +214,15 @@ export class CodeIndex {
 
     private async parse(entries: readonly ScanEntry[]): Promise<void> {
         if (entries.length === 0) return;
-        const items: ParseItem[] = entries.map((entry) => ({ path: entry.path, lang: languageForPath(entry.path)! }));
+        const items: ParseItem[] = entries.map(({path}) => ({path}));
         const stats = new Map(entries.map((entry) => [entry.path, entry]));
-        const ingest = (item: ParseItem, parsed: ParsedFile | null): void => {
+        const ingest = (item: ParseItem, parsed: IndexedSource | null): void => {
             const entry = stats.get(item.path)!;
-            if (parsed) this.ingest(item.path, item.lang, entry.mtimeMs, entry.size, parsed.symbols, parsed.refs);
-            else this.remove(item.path);
+            if (parsed) this.ingest(item.path, parsed.lang, entry.mtimeMs, entry.size, parsed.symbols, parsed.refs);
+            else {
+                this.remove(item.path);
+                this.skipped.set(item.path, entry);
+            }
         };
         if (items.length <= INLINE_PARSE_LIMIT) {
             const results = await parseFiles(this.root, items);
@@ -260,6 +264,7 @@ export class CodeIndex {
     }
 
     private remove(path: string): boolean {
+        if (this.skipped.delete(path)) return true;
         const file = this.files.get(path);
         if (!file) return false;
         for (const symbol of file.symbols) {
@@ -276,7 +281,7 @@ export class CodeIndex {
         if (this.remove(path)) return 1;
         const prefix = `${path}/`;
         let removed = 0;
-        for (const candidate of [...this.files.keys()]) {
+        for (const candidate of [...this.files.keys(), ...this.skipped.keys()]) {
             if (candidate.startsWith(prefix) && this.remove(candidate)) removed++;
         }
         const watcher = this.dirWatchers.get(path);
@@ -291,8 +296,10 @@ export class CodeIndex {
         try {
             const payload = deserialize(readFileSync(this.cachePath)) as CachePayload;
             if (payload.version !== CACHE_VERSION || payload.root !== this.root) return;
+            for (const entry of payload.skipped) this.skipped.set(entry.path, entry);
             for (const [path, lang, mtimeMs, size, symbols, refs] of payload.files) this.ingest(path, lang, mtimeMs, size, symbols, refs);
         } catch {
+            this.skipped.clear();
             this.files.clear();
             this.defsByName.clear();
             this.defsByWord.clear();
@@ -311,7 +318,7 @@ export class CodeIndex {
                 file.refs.map((ref): RefTuple => [ref.name, REF_KINDS.indexOf(ref.kind), ref.line, ref.from ? positions.get(ref.from)! : -1]),
             ]);
         }
-        return serialize({ version: CACHE_VERSION, root: this.root, files } satisfies CachePayload);
+        return serialize({ version: CACHE_VERSION, root: this.root, files, skipped: [...this.skipped.values()] } satisfies CachePayload);
     }
 
     private scheduleSave(): void {

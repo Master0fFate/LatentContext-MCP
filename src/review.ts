@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import { impactOf, qualified, referencesTo } from "./code-explore.js";
 import type { CodeIndex } from "./code-index.js";
-import { languageForPath } from "./code-languages.js";
+import { detectLanguage } from "./code-detect.js";
 import {
     deleteReview,
     getReview,
@@ -142,7 +142,7 @@ export async function reviewChunk(review: ReviewRow, file: string, input: ChunkI
     const step = steps.find((candidate) => candidate.step === input.step);
     if (!step) throw new Error(`'step' must be between 1 and ${steps.length}.`);
 
-    const check = await checkChunk(languageForPath(file), input.code);
+    const check = await checkChunk(index?.files.get(file)?.lang ?? detectLanguage(file, input.code), input.code);
     const findings = [...check.findings, ...(input.findings ?? [])].sort(bySeverity);
     const verdict: Verdict = findings.some(isBlocking) ? "NEEDS_WORK" : "PASS";
     const stepStatus: StepStatus = verdict === "PASS" ? "VALIDATED" : "IN_PROGRESS";

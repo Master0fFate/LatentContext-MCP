@@ -1,6 +1,5 @@
 import { readdirSync, readFileSync, statSync, type Dirent } from "node:fs";
-import { join } from "node:path";
-import { languageForPath } from "./code-languages.js";
+import { isAbsolute, join } from "node:path";
 
 export interface ScanEntry {
     path: string;
@@ -22,6 +21,13 @@ interface Rule {
 interface RuleSet {
     base: string;
     rules: Rule[];
+}
+
+const PRIVATE = /(^|\/)(?:\.env(?:\..*)?|\.netrc|\.npmrc|\.pypirc|\.ssh|\.aws|id_(?:rsa|dsa|ecdsa|ed25519)|[^/]+\.(?:pem|p12|pfx|key))($|\/)/i;
+
+export function validProjectPath(path: string) {
+    return !isAbsolute(path) && !path.includes(":") && !path.includes("\0")
+        && path.split("/").every(x => x && x !== "." && x !== "..") && !PRIVATE.test(path);
 }
 
 export const MAX_FILE_BYTES = 1_500_000;
@@ -142,7 +148,7 @@ export function isPathIgnored(root: string, path: string): boolean {
     return false;
 }
 
-export function scanTree(root: string, start = "", maxFiles = Number.POSITIVE_INFINITY, includeText = false): ScanResult {
+export function scanTree(root: string, start = "", maxFiles = Number.POSITIVE_INFINITY): ScanResult {
     const files: ScanEntry[] = [];
     const dirs: string[] = [];
     const parent = start.includes("/") ? start.slice(0, start.lastIndexOf("/")) : "";
@@ -166,11 +172,13 @@ export function scanTree(root: string, start = "", maxFiles = Number.POSITIVE_IN
         }
 
         for (const entry of entries) {
+            if (files.length >= maxFiles) break;
             const name = entry.name;
             const path = dir ? `${dir}/${name}` : name;
+            if (!validProjectPath(path)) continue;
             if (entry.isDirectory()) {
                 if (!IGNORED_DIRS.has(name) && !isIgnored(chain, path, true)) stack.push({ dir: path, chain });
-            } else if (entry.isFile() && (includeText || languageForPath(name)) && !isIgnored(chain, path, false)) {
+            } else if (entry.isFile() && !isIgnored(chain, path, false)) {
                 try {
                     const stats = statSync(join(absolute, name));
                     if (stats.size <= MAX_FILE_BYTES) files.push({ path, mtimeMs: stats.mtimeMs, size: stats.size });

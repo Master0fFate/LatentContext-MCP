@@ -63,3 +63,23 @@ test("exact symbol lookup handles collisions, cache reload, source budgets and m
         rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }
 });
+
+test("every bundled grammar can index an unfamiliar suffix from source alone", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "lc-infer-"));
+    const index = new CodeIndex(dir, join(dir, ".latentcontext"));
+    try {
+        for (const [i, text] of Object.values(fixtures).entries()) {
+            writeFileSync(join(dir, "unit" + i + ".unmapped"), text);
+        }
+        await index.ready();
+        for (const [i, lang] of Object.keys(fixtures).entries()) {
+            const file = index.files.get("unit" + i + ".unmapped");
+            assert.equal(file?.lang, lang, lang);
+            assert.ok(file.symbols.some(s => s.name === "target"), lang);
+        }
+    } finally {
+        index.close();
+        shutdownPool();
+        rmSync(dir, {recursive: true, force: true, maxRetries: 10, retryDelay: 200});
+    }
+});

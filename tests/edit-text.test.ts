@@ -39,6 +39,7 @@ test("code-only MCP handles custom grammars, arbitrary text, mixed edit batches 
     try {
         mkdirSync(join(dir,"src"));
         mkdirSync(join(dir,"src-old"));
+        writeFileSync(join(dir,"src","no_suffix"), "def simple():\n    return 32\n");
         writeFileSync(join(dir,"src","Jobfile"), "def collect():\n    return 17\n");
         writeFileSync(join(dir,"src","dispatch.custom"), "function dispatch() {\n  return collect();\n}");
         writeFileSync(join(dir,"src-old","also.custom"), "function dispatch() {return 19;}");
@@ -58,10 +59,11 @@ test("code-only MCP handles custom grammars, arbitrary text, mixed edit batches 
             assert.equal(r.structuredContent,undefined);
             return (r.content as {text:string}[])[0].text;
         };
-        const edits=await ask({query:"dispatch missing collect",mode:"edit",scope:"src",contains:"return"});
+        const edits=await ask({query:"dispatch missing collect simple",mode:"edit",scope:"src",contains:"return"});
         assert.match(edits,/dispatch src\/dispatch.custom\n2   return collect/);
         assert.match(edits,/missing \(not found\)/);
         assert.match(edits,/collect src\/Jobfile\n2     return 17/);
+        assert.match(edits,/simple src\/no_suffix\n2     return 32/);
         assert.doesNotMatch(edits,/src-old|function dispatch/);
         assert.match(await ask({query:"collect",mode:"callers"}),/dispatch.custom:2/);
         assert.match(await ask({query:".wxyz",mode:"files"}),/^src\/pipeline.wxyz$/);

@@ -4,6 +4,12 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [4.2.1] - 2026-12-26
+
+- Automatically infer a built-in grammar from source, interpreter lines and editor hints for unfamiliar, absent and misleading extensions. Manual mappings remain optional overrides.
+- Use detected languages in scoped edits, project-wide navigation and review. Cache metadata for skipped files and recheck changed content.
+- Apply private-path, binary, size and ignore filters to the expanded scan. Add a reproducible filename-blind definition check.
+
 ## [4.2.0] - 2026-12-26
 
 - Find, search and read UTF-8 project files regardless of suffix. Map custom extensions and filenames to the built-in parsers with `LATENTCONTEXT_EXTENSIONS`.
@@ -181,6 +187,7 @@ release. Tool names and schemas from 2.x are unchanged.
 
 - Storage isolation and stdio hardening.
 
+[4.2.1]: https://github.com/Master0fFate/LatentContext-MCP/compare/v4.2.0...v4.2.1
 [4.2.0]: https://github.com/Master0fFate/LatentContext-MCP/compare/v4.1.1...v4.2.0
 [4.1.1]: https://github.com/Master0fFate/LatentContext-MCP/compare/v4.1.0...v4.1.1
 [4.1.0]: https://github.com/Master0fFate/LatentContext-MCP/compare/v4.0.0...v4.1.0

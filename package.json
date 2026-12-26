@@ -1,6 +1,6 @@
 {
     "name": "latentcontext-mcp",
-    "version": "4.2.0",
+    "version": "4.2.1",
     "description": "LatentContext MCP Server: session-isolated memory, a knowledge graph, a live code index with call graphs, and stateful code review for MCP hosts",
     "type": "module",
     "scripts": {

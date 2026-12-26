@@ -213,6 +213,15 @@ function symbolsOf(source: string, root: Node, query: Query): ParsedFile {
     return build(source, definitions, references);
 }
 
+// A clean tree confirms a filename hint without a second pass over normal source.
+// Keep partial symbols for incomplete edits when no better grammar is available.
+export function probeSource(lang: LanguageId, source: string): Promise<{ parsed: ParsedFile; valid: boolean } | null> {
+    return withTree(lang, source, (root, query) => ({
+        valid: !root.hasError,
+        parsed: symbolsOf(source, root, query),
+    }));
+}
+
 export async function parseSource(lang: LanguageId, source: string): Promise<ParsedFile> {
     if (source.length === 0 || source.includes("\0")) return EMPTY;
     return (await withTree(lang, source, (root, query) => symbolsOf(source, root, query))) ?? EMPTY;

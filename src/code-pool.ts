@@ -2,10 +2,9 @@ import { availableParallelism } from "node:os";
 import { extname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
-import type { ParsedFile } from "./code-parser.js";
 import type { TextHits, TextRequest } from "./code-text.js";
 import type { ScanResult } from "./code-scan.js";
-import type { ParseItem, WorkerTask } from "./code-worker.js";
+import type { IndexedSource, ParseItem, WorkerTask } from "./code-worker.js";
 
 interface Slot {
     worker: Worker;
@@ -93,12 +92,12 @@ export function scanInWorker(root: string, maxFiles: number, candidates?: { scop
 export async function parseInWorkers(
     root: string,
     files: readonly ParseItem[],
-    onParsed: (item: ParseItem, parsed: ParsedFile | null) => void
+    onParsed: (item: ParseItem, parsed: IndexedSource | null) => void
 ): Promise<void> {
     const chunks: ParseItem[][] = [];
     for (let i = 0; i < files.length; i += PARSE_CHUNK) chunks.push(files.slice(i, i + PARSE_CHUNK));
     await Promise.all(chunks.map(async (chunk) => {
-        const results = await run<Array<ParsedFile | null>>({ kind: "parse", root, files: chunk });
+        const results = await run<Array<IndexedSource | null>>({ kind: "parse", root, files: chunk });
         for (let i = 0; i < chunk.length; i++) onParsed(chunk[i], results[i]);
     }));
 }

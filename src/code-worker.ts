@@ -1,13 +1,17 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parentPort } from "node:worker_threads";
-import type { LanguageId } from "./code-languages.js";
-import { parseSource, type ParsedFile } from "./code-parser.js";
+import { declaredLanguage, detectLanguage } from "./code-detect.js";
+import { languageForPath, mappedLanguage, type LanguageId } from "./code-languages.js";
+import { probeSource, type ParsedFile } from "./code-parser.js";
 import { searchText, type TextRequest } from "./code-text.js";
 import { scanTree } from "./code-scan.js";
 
 export interface ParseItem {
     path: string;
+}
+
+export interface IndexedSource extends ParsedFile {
     lang: LanguageId;
 }
 
@@ -16,11 +20,57 @@ export type WorkerTask =
     | { kind: "scan"; root: string; maxFiles: number; candidates?: { scope: string; names: string[] } }
     | { kind: "parse"; root: string; files: ParseItem[] };
 
-export async function parseFiles(root: string, files: readonly ParseItem[]): Promise<Array<ParsedFile | null>> {
-    const results: Array<ParsedFile | null> = [];
+const utf8 = new TextDecoder("utf-8", { fatal: true });
+
+function readCandidate(root: string, path: string): string | null {
+    if (path.toLowerCase().endsWith(".min.js") && !mappedLanguage(path)) return null;
+    const bytes = readFileSync(join(root, path));
+    if (bytes.includes(0)) return null;
+    return utf8.decode(bytes);
+}
+
+async function parseFile(root: string, path: string): Promise<IndexedSource | null> {
+    const source = readCandidate(root, path);
+    if (source === null) return null;
+    const override = mappedLanguage(path);
+    const hint = override ?? languageForPath(path);
+    const declared = override ?? declaredLanguage(source);
+    // Keep the fast path for well-formed files with a known suffix, but don't
+    // trust a successful parse of unstructured text as evidence of its language.
+    const original = hint && await probeSource(hint, source);
+    if (hint && original && (override || (original.valid && original.parsed.symbols.length &&
+        (!declared || declared === hint)))) {
+        return { lang: hint, ...original.parsed };
+    }
+    const inferred = declared ?? detectLanguage(path, source, hint);
+    if (inferred && inferred !== hint) {
+        const candidate = await probeSource(inferred, source);
+        if (candidate?.valid) return { lang: inferred, ...candidate.parsed };
+        // A node shebang or a JS-looking sample can precede annotations
+        // or JSX further down. Prefer a clean parse over a partial one.
+        if (inferred === "javascript" || inferred === "typescript") {
+            if (original?.valid && (hint === "typescript" || hint === "tsx")) {
+                return { lang: hint, ...original.parsed };
+            }
+            const dialect = await probeSource("tsx", source);
+            if (dialect?.valid) return { lang: "tsx", ...dialect.parsed };
+        }
+        // Explicit interpreter lines and ES modules with multiple independent
+        // declarations are still useful while part of the tree is incomplete.
+        const isModule = (inferred === "typescript" || inferred === "tsx" || inferred === "javascript")
+            && /^\s*(?:import\s+.+\s+from\s+["']|export\s+(?:const|type|function|class)\b)/.test(source);
+        if (candidate && (declared || (isModule && candidate.parsed.symbols.length >= 2))) {
+            return { lang: inferred, ...candidate.parsed };
+        }
+    }
+    return hint && original ? { lang: hint, ...original.parsed } : null;
+}
+
+export async function parseFiles(root: string, files: readonly ParseItem[]): Promise<Array<IndexedSource | null>> {
+    const results: Array<IndexedSource | null> = [];
     for (const file of files) {
         try {
-            results.push(await parseSource(file.lang, readFileSync(join(root, file.path), "utf8")));
+            results.push(await parseFile(root, file.path));
         } catch {
             results.push(null);
         }
@@ -37,8 +87,8 @@ parentPort?.on("message", (task: WorkerTask) => {
                 result.files = result.files.filter(({path}) => {
                     if (path !== scope && !path.startsWith(scope + "/")) return false;
                     try {
-                        const source = readFileSync(join(task.root, path), "utf8");
-                        return names.some(name => source.includes(name));
+                        const source = readCandidate(task.root, path);
+                        return source !== null && names.some(name => source.includes(name));
                     } catch { return false; }
                 });
                 result.dirs = [];

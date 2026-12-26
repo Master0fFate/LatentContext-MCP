@@ -362,15 +362,29 @@ const aliases: unknown = JSON.parse(extensionConfig);
 if (!aliases || typeof aliases !== "object" || Array.isArray(aliases)) {
     throw Error("LATENTCONTEXT_EXTENSIONS must be a JSON object mapping suffixes or filenames to language IDs.");
 }
+const overrides = new Map<string, LanguageId>();
 for (const [pattern, lang] of Object.entries(aliases)) {
     if (!pattern || /[\\/]/.test(pattern) || typeof lang !== "string" || !Object.hasOwn(LANGUAGES, lang)) {
         throw Error("Invalid LATENTCONTEXT_EXTENSIONS entry: " + pattern);
     }
-    const target = pattern.startsWith(".") ? EXTENSIONS : FILENAMES;
-    target.set(pattern.toLowerCase(), lang as LanguageId);
+    overrides.set(pattern.toLowerCase(), lang as LanguageId);
+}
+
+export function mappedLanguage(path: string): LanguageId | undefined {
+    if (!overrides.size) return;
+    const file = path.slice(Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\")) + 1).toLowerCase();
+    const direct = overrides.get(file);
+    if (direct) return direct;
+    for (let i = file.indexOf("."); i !== -1; i = file.indexOf(".", i + 1)) {
+        const lang = overrides.get(file.slice(i));
+        if (lang) return lang;
+    }
+    return;
 }
 
 export function languageForPath(path: string): LanguageId | undefined {
+    const override = mappedLanguage(path);
+    if (override) return override;
     const file = path.slice(Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\")) + 1).toLowerCase();
     const explicit = FILENAMES.get(file);
     if (explicit) return explicit;

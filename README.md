@@ -31,7 +31,7 @@ LatentContext is a local [Model Context Protocol](https://modelcontextprotocol.i
 Everything runs in-process over stdio. No database server, no native build step, no API keys, and no child processes per tool call.
 
 > [!IMPORTANT]
-> **An unfamiliar extension still works.** Find, search and read UTF-8 files with `code_explore`, including files with no extension. The [19 built-in parsers](#built-in-parsers-and-extension-mappings) add symbol navigation and call analysis. [See the agent benchmark](#performance).
+> **Language detection is automatic.** Open a project and use `code_explore`. LatentContext checks file contents, even when a script has an unfamiliar suffix or no extension. [How automatic detection works](#automatic-language-detection) · [See the agent benchmark](#performance).
 
 ## Tools at a glance
 
@@ -64,7 +64,7 @@ Everything runs in-process over stdio. No database server, no native build step,
 
 ## Quick start
 
-1. Download the [latest GitHub release](https://github.com/Master0fFate/LatentContext-MCP/releases/latest) for Windows x64, Linux x64 (glibc), or macOS on Apple Silicon. Choose the archive named `latentcontext-v4.2.0-…` for your platform.
+1. Download the [latest GitHub release](https://github.com/Master0fFate/LatentContext-MCP/releases/latest) for Windows x64, Linux x64 (glibc), or macOS on Apple Silicon. Choose the archive named `latentcontext-v4.2.1-…` for your platform.
 2. Extract `latentcontext` or `latentcontext.exe` to a permanent location. The archive includes the runtime. No separate package manager, Node.js or Bun installation is required.
 3. Set your MCP host's command to the absolute path and restart the host. On Windows, for example, use `C:/Tools/LatentContext/latentcontext.exe`.
 
@@ -80,7 +80,7 @@ Everything runs in-process over stdio. No database server, no native build step,
 
 The server communicates over standard input and output. Launch it through your host. For a terminal-only download check, compare the archive's SHA-256 digest with `SHA256SUMS` on the release page. Binaries do not have a publisher certificate or Apple notarization.
 
-### Upgrading from v4.1.x
+### Upgrading from v4.2.0 or v4.1.x
 
 Stop the server and replace the executable. Keep your configuration and database. The symbol index rebuilds once. Local embeddings still require opt-in. The native CPU runtime needs a writable user cache on first use.
 
@@ -182,7 +182,8 @@ Three models each attempted four seeded, two-file repairs in date-fns and es-too
 flowchart LR
     A[Project files] -->|scan + .gitignore| B(Worker pool)
     B -->|UTF-8 files| I[Paths, literal hits and line ranges]
-    B -->|tree-sitter WASM| C[Symbols + references]
+    B -->|Language detection| J[Tree-sitter WASM]
+    J --> C[Symbols + references]
     C --> D[(In-memory indexes)]
     D -->|Bun snapshot| E[(Cache on disk)]
     F[File watchers] -->|dirty paths| D
@@ -191,7 +192,7 @@ flowchart LR
 ```
 
 1. **Scan.** A worker walks the project, honours nested `.gitignore` files, and skips dependency and build caches such as `node_modules`, `.venv`, and `.next`.
-2. **Parse.** Changed files are parsed in parallel by up to eight worker threads. Each language has its own query for definitions, calls, inheritance, imports, and type references.
+2. **Detect and parse.** Changed files are checked for a matching language and parsed in parallel by up to eight worker threads. Each language has its own query for definitions, calls, inheritance, imports, and type references.
 3. **Index.** Symbols land in hash maps keyed by exact name, by sub-word (`loadUserProfile` → `load`, `user`, `profile`), and by reference name. Updates are incremental per file.
 4. **Rank.** Queries are scored by exact and owner-qualified name hits, case-folded matches, IDF-weighted sub-words, prefixes, and file paths.
 5. **Connect.** The top matches are linked by a bounded breadth-first search over the call graph. Intermediate functions on a path are pulled into the result.
@@ -207,11 +208,19 @@ flowchart LR
 
 A `.gitignore` edit or a large burst of changes, such as a branch switch, triggers one rescan. The index persists to `<data dir>/code-index/` and is reused on the next start.
 
+### Automatic language detection
+
+The agent sends an ordinary `code_explore` request. There is no setup step for languages. For example, `{"query":"dispatch","mode":"callers"}` can find a definition in `jobs/build.company` and its caller in an extensionless `Start` script. Both need recognizable code in one of the 19 built-in grammars.
+
+- A known filename gives the parser a starting point. When a file has no recognized suffix or the first parse is inconclusive, LatentContext checks interpreter lines such as `#!/usr/bin/env python3`, common editor hints and syntax in the first 8,192 characters.
+- The parser checks the full file locally. LatentContext never invokes an interpreter or runs project code for detection. A file with strong language evidence can still yield partial symbols during an edit. Changing the contents triggers another check, even if the filename stays the same.
+- Short snippets, mixed languages and closely related syntaxes can be ambiguous. A language without a bundled grammar gets text exploration. Use `files` for a case-insensitive path fragment (`*` lists paths), `text` for case-sensitive literals, and `read` for numbered lines. Default `source` tries literal search when it finds no symbols.
+
+[See the filename-blind check on seven repositories](benchmarks/README.md#automatic-language-detection).
+
 ### Built-in parsers and extension mappings
 
-**File access is independent of the parser list.** A custom DSL, a `.proto` file and an extensionless `Procfile` are all searchable as UTF-8 text. `files` matches a case-insensitive path fragment (`*` lists paths), `text` finds case-sensitive literals, and `read` returns numbered lines. These modes read disk on demand. Only files with a matching grammar contribute symbols and call edges.
-
-If your team writes TypeScript in `.custom` files or Python in `Jobfile`, add this to the server's environment and restart the host.
+**Optional override.** If detection is ambiguous, you can pin a parser. For example, to force TypeScript for `.custom` and Python for `Jobfile`, add this to the server's environment and restart the host.
 
 ```json
 {
@@ -219,9 +228,9 @@ If your team writes TypeScript in `.custom` files or Python in `Jobfile`, add th
 }
 ```
 
-Keys with a leading dot map suffixes, including compound ones. Other keys match whole filenames. Matching ignores case. Use the [parser IDs](src/code-languages.ts) such as `javascript`, `csharp` and `cpp`. An alias tells the parser which syntax to expect. A genuinely different language still needs its own grammar for structural analysis.
+Explicit mappings take precedence. Keys with a leading dot map suffixes, including compound ones. Other keys match whole filenames. Matching ignores case. Use the [parser IDs](src/code-languages.ts) such as `javascript`, `csharp` and `cpp`. An alias tells the parser which syntax to expect. A genuinely different language still needs its own grammar for structural analysis.
 
-Text access observes nested `.gitignore` rules, skips common cache directories, links, binary data and common private paths such as `.env` and `*.key`. Keep sensitive data outside the selected root. The scanner caps walks at 200,000 files, skips files over 1,500,000 bytes and clips text excerpts to 500 characters per line. Narrow large requests with `scope` and use `start_line` to continue reading.
+The index and text tools observe nested `.gitignore` rules and skip common cache directories, links, binary data and common private paths such as `.env` and `*.key`. Keep sensitive data outside the selected root. The scanner caps walks at 200,000 files, skips files over 1,500,000 bytes and clips text excerpts to 500 characters per line. Minified `.min.js` files stay text-only by default. Narrow large requests with `scope` and use `start_line` to continue reading.
 
 | Parser | Built-in extensions and filenames |
 | --- | --- |
@@ -232,7 +241,7 @@ Text access observes nested `.gitignore` rules, skips common cache directories, 
 | Go | `.go` |
 | Java | `.java` |
 | C# | `.cs` |
-| C / C++ | `.c` · `.cc` `.cpp` `.cxx` `.h` `.hh` `.hpp` `.hxx` `.ino` |
+| C / C++ | `.c` · `.cc` `.cpp` `.cxx` `.c++` `.h` `.hh` `.hpp` `.hxx` `.ino` |
 | Ruby | `.rb` `.rake` `Gemfile` `Rakefile` `Guardfile` |
 | PHP | `.php` |
 | Kotlin | `.kt` `.kts` |
@@ -391,7 +400,7 @@ Add the `mcpServers` block to `~/.gemini/settings.json`, or to `.gemini/settings
 | Variable | Effect |
 | --- | --- |
 | `LATENTCONTEXT_CODE_ONLY` | Set to `1` to expose only `code_explore`. Requires the code index. |
-| `LATENTCONTEXT_EXTENSIONS` | JSON object mapping custom suffixes and filenames to parser IDs. |
+| `LATENTCONTEXT_EXTENSIONS` | Optional JSON object overriding automatic detection for particular suffixes and filenames. |
 | `LATENTCONTEXT_CODE_ROOT` | Project directory (or directories) for `code_explore`. Overrides client roots. |
 | `LATENTCONTEXT_CODE_INDEX` | Set to `0` or `off` to disable the code index and hide `code_explore`. Reviews then skip caller context. |
 | `LATENTCONTEXT_REVIEW_PROFILES` | Directory of `*.md` review lenses. Replaces the bundled lenses. |

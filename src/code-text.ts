@@ -1,6 +1,6 @@
 import { lstatSync, readFileSync, realpathSync } from "node:fs";
-import { isAbsolute, join, relative } from "node:path";
-import { isPathIgnored, MAX_FILE_BYTES, scanTree } from "./code-scan.js";
+import { join, relative } from "node:path";
+import { isPathIgnored, MAX_FILE_BYTES, scanTree, validProjectPath } from "./code-scan.js";
 
 export interface TextRequest {
     mode: "files" | "text" | "read";
@@ -20,28 +20,21 @@ export interface TextHits {
 }
 
 const utf8 = new TextDecoder("utf-8", { fatal: true });
-const PRIVATE = /(^|\/)(?:\.env(?:\..*)?|\.netrc|\.npmrc|\.pypirc|\.ssh|\.aws|id_(?:rsa|dsa|ecdsa|ed25519)|[^/]+\.(?:pem|p12|pfx|key))($|\/)/i;
-
-function valid(path: string) {
-    return !isAbsolute(path) && !path.includes(":") && !path.includes("\0")
-        && path.split("/").every(x => x && x !== "." && x !== "..") && !PRIVATE.test(path);
-}
-
 // Called on a worker. Walk the existing ignore rules independently of the
-// grammar index so unknown suffixes don't turn cold startup into a full read.
+// grammar index so unclassified documents are always searchable.
 export function searchText(root: string, request: TextRequest): TextHits {
     const {mode, query, maxFiles, start, maxLines, prefix} = request;
     const base = realpathSync(root);
     const scope = request.scope?.replaceAll("\\", "/").replace(/^\.\//, "").replace(/\/+$/, "");
     const needle = query.replaceAll("\\", "/").replace(/^\.\//, "");
-    if (scope && !valid(scope)) throw Error("Scope must be project-relative.");
+    if (scope && !validProjectPath(scope)) throw Error("Scope must be project-relative.");
     const hits: TextHits = {lines: [], files: 0, limited: false};
     const limit = 200_000;
-    const paths = mode === "read" ? [needle] : scanTree(base, "", limit, true).files.map(f=>f.path).sort();
+    const paths = mode === "read" ? [needle] : scanTree(base, "", limit).files.map(f=>f.path).sort();
     if (paths.length === limit) hits.limited = true;
     let bytes = 0;
     for (const path of paths) {
-        if (!valid(path) || (scope && path !== scope && !path.startsWith(scope + "/"))) continue;
+        if (!validProjectPath(path) || (scope && path !== scope && !path.startsWith(scope + "/"))) continue;
         if (mode === "files" && query !== "*" && !path.toLowerCase().includes(needle.toLowerCase())) continue;
         if (hits.files >= maxFiles || hits.lines.length >= maxLines) {
             hits.limited = true;
