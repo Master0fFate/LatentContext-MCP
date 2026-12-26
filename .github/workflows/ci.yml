@@ -52,11 +52,23 @@ jobs:
           test "v$(bun -e 'console.log(require("./package.json").version)')" = "$GITHUB_REF_NAME"
           cp LICENSE ONNXRUNTIME-LICENSE.txt dist/
           cd dist
+          mkdir unpacked
+          notices=(LICENSE ONNXRUNTIME-LICENSE.txt TREE-SITTER-LICENSES.txt)
           if [[ "$RUNNER_OS" == Windows ]]; then
-            7z a -tzip "../latentcontext-${GITHUB_REF_NAME}-windows-x64.zip" latentcontext.exe LICENSE ONNXRUNTIME-LICENSE.txt TREE-SITTER-LICENSES.txt
+            exe=latentcontext.exe
+            archive="../latentcontext-${GITHUB_REF_NAME}-windows-x64.zip"
+            7z a -tzip "$archive" "$exe" "${notices[@]}"
+            7z x -ounpacked "$archive"
           else
-            tar -czf "../latentcontext-${GITHUB_REF_NAME}-${{ matrix.target }}.tar.gz" latentcontext LICENSE ONNXRUNTIME-LICENSE.txt TREE-SITTER-LICENSES.txt
+            exe=latentcontext
+            archive="../latentcontext-${GITHUB_REF_NAME}-${{ matrix.target }}.tar.gz"
+            tar -czf "$archive" "$exe" "${notices[@]}"
+            tar -xzf "$archive" -C unpacked
+            test -x "unpacked/$exe"
           fi
+          for file in "$exe" "${notices[@]}"; do cmp "$file" "unpacked/$file"; done
+          cd ..
+          LC_REQUIRE_NATIVE=1 LC_BINARY="dist/unpacked/$exe" bun test tests/package-smoke.test.ts --timeout 45000
       - if: startsWith(github.ref, 'refs/tags/')
         uses: actions/upload-artifact@v6
         with:
@@ -83,18 +95,39 @@ jobs:
         with:
           merge-multiple: true
           path: downloads
+      - name: Build the offline report and verify the checked-in charts
+        run: |
+          if [[ -f "benchmarks/coding/indexing-$GITHUB_REF_NAME.html.in" ]]; then
+            python3 benchmarks/coding/graph_chart.py --report "downloads/indexing-$GITHUB_REF_NAME.html"
+            git diff --exit-code -- benchmarks/coding/graph.svg benchmarks/coding/deep.svg
+          fi
       - name: Publish all three builds together
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd downloads
           test "$(ls latentcontext-v* | wc -l)" -eq 3
-          sha256sum latentcontext-v* > SHA256SUMS
-          assets=(latentcontext-v* SHA256SUMS)
-          for result in ../benchmarks/{retrieval,cold}-"${GITHUB_REF_NAME}.jsonl"; do
-            if [[ -f "$result" ]]; then assets+=("$result"); fi
+          assets=(latentcontext-v*)
+          for result in ../benchmarks/{retrieval,cold,deep,restart}-"${GITHUB_REF_NAME}.jsonl"; do
+            if [[ -f "$result" ]]; then
+              cp "$result" .
+              assets+=("${result##*/}")
+            fi
           done
-          gh release create "$GITHUB_REF_NAME" --verify-tag --latest \
-            --title "LatentContext MCP ${GITHUB_REF_NAME} · Standalone" \
-            --notes-file "../releases/${GITHUB_REF_NAME}.md" \
-            "${assets[@]}"
+          report="indexing-$GITHUB_REF_NAME.html"
+          if [[ -f "$report" ]]; then assets+=("$report"); fi
+          sha256sum "${assets[@]}" > SHA256SUMS
+          assets+=(SHA256SUMS)
+          notes="../releases/${GITHUB_REF_NAME}.md"
+          title="LatentContext MCP ${GITHUB_REF_NAME} · Standalone"
+          if release=$(gh release view "$GITHUB_REF_NAME" --json isDraft,author,targetCommitish,assets 2>/dev/null); then
+            # Preserve the owner's authorship when they prepared an empty draft
+            # for this exact tag and commit. Never replace existing assets.
+            jq -e --arg owner "$GITHUB_REPOSITORY_OWNER" --arg commit "$(git rev-parse HEAD)" \
+              '.isDraft and .author.login == $owner and .targetCommitish == $commit and (.assets | length == 0)' <<< "$release"
+            gh release upload "$GITHUB_REF_NAME" "${assets[@]}"
+            gh release edit "$GITHUB_REF_NAME" --draft=false --latest --title "$title" --notes-file "$notes"
+          else
+            gh release create "$GITHUB_REF_NAME" --verify-tag --latest \
+              --title "$title" --notes-file "$notes" "${assets[@]}"
+          fi

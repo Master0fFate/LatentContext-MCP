@@ -101,7 +101,13 @@ This measures how much of the original definition index survives removing filena
 
 For timing, put the two pinned checkouts under `LC_LAB` and run `python3 benchmarks/coding/index_timing.py /path/to/old/latentcontext /path/to/new/latentcontext`. It alternates binary order over four trials. The cold measurement includes process launch, initialization, indexing and the first lookup. Each warm measurement averages the next 15 lookups on that same process. A fresh data directory isolates the index cache. OS disk caching and runner load can still affect results.
 
+## Full graph indexing
+
+See the [v4.2.4 timing tables and methods](graph-v4.2.4.md) for the cold launches, saved graph restarts and the separate 48-run comparison with Code Index MCP.
+
 ## Cold startup
+
+The results below are from v4.2.3. See the [v4.2.4 comparison](graph-v4.2.4.md) for updated timings on the same repositories.
 
 Median time to the first exact lookup fell **42.3–72.8%** from v4.2.2 across four repositories. It was **47.5–57.3%** below v4.2.0, the last version before automatic language detection.
 

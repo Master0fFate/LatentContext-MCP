@@ -12,6 +12,7 @@
 
 [Quick start](#quick-start) ·
 [Code intelligence](#code-intelligence) ·
+[Performance](#performance) ·
 [Code review](#code-review) ·
 [Memory](#memory) ·
 [Host setup](#host-setup) ·
@@ -54,7 +55,7 @@ Everything runs in-process over stdio. No database server, no native build step,
 | | |
 | --- | --- |
 | 🧭 **One-call code exploration** | `code_explore` takes symbol names, file names, or a plain question and returns line-numbered source, call paths, references, callees, and impact. |
-| ⚡ **Built for speed** | Parsing and scanning run on a worker-thread pool. Results live in in-memory indexes. A versioned snapshot lets the next process reuse unchanged files. |
+| ⚡ **Built for speed** | Workers parse changed files with precompiled Tree-sitter queries. A versioned snapshot lets the next process reuse unchanged files. |
 | 🔄 **Always current** | Native recursive watchers on Windows and macOS, per-directory watchers on Linux. Only changed files are re-parsed. |
 | 🪟 **Quiet on Windows** | Tool calls spawn no processes, so no console windows flash. Worker threads do all the heavy work. |
 | 🌍 **Built-in parsers** | TypeScript, TSX, JavaScript, Python, Rust, Go, Java, C#, C, C++, Ruby, PHP, Kotlin, Scala, Lua, Zig, Elixir, Bash, PowerShell. |
@@ -64,7 +65,7 @@ Everything runs in-process over stdio. No database server, no native build step,
 
 ## Quick start
 
-1. Download the [latest GitHub release](https://github.com/Master0fFate/LatentContext-MCP/releases/latest) for Windows x64, Linux x64 (glibc), or macOS on Apple Silicon. Choose the archive named `latentcontext-v4.2.3-…` for your platform.
+1. Download [v4.2.4](https://github.com/Master0fFate/LatentContext-MCP/releases/tag/v4.2.4) for [Windows x64](https://github.com/Master0fFate/LatentContext-MCP/releases/download/v4.2.4/latentcontext-v4.2.4-windows-x64.zip), [Linux x64 with glibc](https://github.com/Master0fFate/LatentContext-MCP/releases/download/v4.2.4/latentcontext-v4.2.4-linux-x64.tar.gz) or [macOS on Apple Silicon](https://github.com/Master0fFate/LatentContext-MCP/releases/download/v4.2.4/latentcontext-v4.2.4-macos-arm64.tar.gz).
 2. Extract `latentcontext` or `latentcontext.exe` to a permanent location. The archive includes the runtime. No separate package manager, Node.js or Bun installation is required.
 3. Set your MCP host's command to the absolute path and restart the host. On Windows, for example, use `C:/Tools/LatentContext/latentcontext.exe`.
 
@@ -78,7 +79,7 @@ Everything runs in-process over stdio. No database server, no native build step,
 }
 ```
 
-The server communicates over standard input and output. Launch it through your host. For a terminal-only download check, compare the archive's SHA-256 digest with `SHA256SUMS` on the release page. Binaries do not have a publisher certificate or Apple notarization.
+The server communicates over standard input and output. Launch it through your host. Compare the SHA-256 digest of your archive with [`SHA256SUMS`](https://github.com/Master0fFate/LatentContext-MCP/releases/download/v4.2.4/SHA256SUMS). Binaries do not have a publisher certificate or Apple notarization.
 
 ### Try session memory
 
@@ -94,7 +95,7 @@ The retrieval should include the release checklist you just stored. See [Memory]
 
 ### Upgrading from v4.2.x or v4.1.x
 
-Stop the server and replace the executable. Keep your configuration and database. The symbol index rebuilds once. Local embeddings still require opt-in. The native CPU runtime needs a writable user cache on first use.
+Stop the server and replace the executable. Keep your configuration and database. The symbol index rebuilds once. Local embeddings still require opt-in. On first use, the executable extracts its verified parser library into `~/.cache/latentcontext/` under your home directory. If that location is read-only or the OS blocks loading the library, indexing uses the bundled WebAssembly parsers. Local embeddings still need a writable user cache.
 
 ### Upgrading from v4.0
 
@@ -144,53 +145,64 @@ code_explore { "query": "src/server.ts" }
 
 `edit` is a read-only view. It resolves exact names independently, preserves file paths and line numbers and reports missing names. Omit `contains` for the definition body. Use `source` when the surrounding logic matters.
 
-**First lookup.** On a fresh index with at least 512 eligible files, send an exact `lookup`, `callers` or `edit` during the initial scan. LatentContext checks all eligible paths for the requested names and parses matching files first. The default profile can return `structuredContent.indexBuilding: true` while other files are still being parsed. File and symbol counts then reflect progress. Missing names, fuzzy searches and `source` wait for the full graph.
+**First lookup.** On a fresh index with at least 512 eligible files, send an exact `lookup`, `callers` or `edit` during the initial scan. LatentContext checks the eligible files for those names, parses matching files first and reuses up to 32 MiB of those reads per project for the rest of the graph. The default profile can return `structuredContent.indexBuilding: true` while other files are still being parsed. File and symbol counts then reflect progress. Missing names, fuzzy searches and `source` wait for the full graph.
+
+Exact hits for a name in the same project list implementations before TypeScript declaration files. File path and line number break ties, so worker timing does not change the order.
 
 **Code-only setup.** Add `"env": {"LATENTCONTEXT_CODE_ONLY":"1"}` alongside `command` for agents that need only `code_explore`. This skips memory database startup, omits structured metadata and loads the project graph on demand. A scoped first edit parses candidate files only. The default profile keeps all 11 tools.
 
-A real response for `"referencesTo resolveRef"` on this repository, trimmed for length:
+A shortened response for `"referencesTo resolveRef"` shows how the two functions connect in this repository.
 
 ```text
-27 files, 495 symbols indexed.
+70 files, 849 symbols indexed.
 
 ## src/code-explore.ts
-function resolveRef L91-105 · function referencesTo L107-113
-91	export function resolveRef(ref: CodeRef): CodeSymbol[] {
-92	    const defs = ref.file.index.defsByName.get(ref.name);
-93	    if (!defs) return [];
-94	    if (defs.size === 1) return [...defs];
+function referencesTo L111-117 · function resolveRef L95-109
+95	export function resolveRef(ref: CodeRef): CodeSymbol[] {
+96	    const defs = ref.file.index.defsByName.get(ref.name);
+97	    if (!defs) return [];
+98	    if (defs.size === 1) return [...defs];
 ⋮
-107	function referencesTo(symbol: CodeSymbol): CodeRef[] {
-108	    const refs = symbol.file.index.refsByName.get(symbol.name);
-109	    if (!refs) return [];
-110	    const result: CodeRef[] = [];
-111	    for (const ref of refs) if (ref.from !== symbol && resolveRef(ref).includes(symbol)) result.push(ref);
-112	    return result.sort((a, b) => Number(b.kind === "call") - Number(a.kind === "call"));
-113	}
+111	export function referencesTo(symbol: CodeSymbol): CodeRef[] {
+112	    const refs = symbol.file.index.refsByName.get(symbol.name);
+113	    if (!refs) return [];
+114	    const result: CodeRef[] = [];
+115	    for (const ref of refs) if (ref.from !== symbol && resolveRef(ref).includes(symbol)) result.push(ref);
+116	    return result.sort((a, b) => Number(b.kind === "call") - Number(a.kind === "call"));
+117	}
 
 ## Call paths
 referencesTo → resolveRef
 
 ## References and calls
-resolveRef ← referencesTo src/code-explore.ts:111, callees src/code-explore.ts:120
-resolveRef → directoryOf src/code-explore.ts:87
-referencesTo ← impactOf src/code-explore.ts:212, explore src/code-explore.ts:376
+referencesTo ← localize src/review.ts:121, impactOf src/code-explore.ts:216, explore src/code-explore.ts:434, explore src/code-explore.ts:502, (top level) src/review.ts:3
+referencesTo → resolveRef src/code-explore.ts:95
+resolveRef ← referencesTo src/code-explore.ts:115, callees src/code-explore.ts:124
+resolveRef → directoryOf src/code-explore.ts:91
 
 ## Impact
-6 symbols in 2 files reach resolveRef within 3 hops.
+6 symbols in 5 files reach referencesTo within 3 hops.
 ```
 
 ### Performance
 
-#### Cold startup
+#### Cold startup and full indexing
 
-Median time to the first exact lookup fell **42.3–72.8%** from v4.2.2 across four repositories. It was **47.5–57.3%** below v4.2.0, the last version before automatic language detection. Time from launch through the next `source` response fell 12.1% on Prettier and rose 0.8% on Django, 6.2% on es-toolkit and 20.9% on date-fns compared with v4.2.2. [Timings and methodology](benchmarks/README.md#cold-startup) · [Raw trials](benchmarks/cold-v4.2.3.jsonl)
+Across four repositories on Linux, macOS and Windows, v4.2.4 cut the median wait for the full graph and first `source` reply by **34.8–52.2%** versus v4.2.3. Median time to the first exact lookup fell **19.5–65.7%**. All 324 completed indexes matched the v4.2.3 graph for their repository.
 
-![Median seconds from process launch to the first exact lookup across four repositories](benchmarks/coding/cold.svg)
+![Median seconds from launch through lookup and full graph, with results for all three platforms](benchmarks/coding/graph.svg)
+
+Warm lookup medians were 0.45–0.71 ms. The largest increase was 0.29 ms for es-toolkit on macOS.
+
+[Download the interactive benchmark report](https://github.com/Master0fFate/LatentContext-MCP/releases/download/v4.2.4/indexing-v4.2.4.html) · [Timing tables and method](benchmarks/graph-v4.2.4.md) · [Raw trials](benchmarks/cold-v4.2.4.jsonl)
+
+In a separate Linux x64 test, Latent Context took **82.8–90.3% less time** than Code Index MCP to start, build a full index and return the requested function body. Both servers returned every required line. Their file filters and additional output differ. [See the paired results and file counts](benchmarks/graph-v4.2.4.md#full-index-and-function-body)
+
+![Time to build a full index and return a verified function body on Linux](benchmarks/coding/deep.svg)
 
 #### Two-file repairs
 
-Three models each attempted four seeded, two-file repairs in date-fns and es-toolkit with each tool. The models searched for named functions, submitted patches and could retry once after a failure. The harness ran focused tests. Totals include failed attempts and all model turns.
+In the separate v4.2.0 agent benchmark, three models each attempted four seeded, two-file repairs in date-fns and es-toolkit with each tool. The models searched for named functions, submitted patches and could retry once after a failure. The harness ran focused tests. Totals include failed attempts and all model turns.
 
 ![Latent Context used 4,727 tokens in 58.54 seconds and passed 6 of 12. Ripgrep passed 6, Code Index MCP and ast-grep MCP each passed 7.](benchmarks/coding/agents.svg)
 
@@ -204,7 +216,7 @@ Three models each attempted four seeded, two-file repairs in date-fns and es-too
 flowchart LR
     A[Project files] -->|scan + .gitignore| B(Worker pool)
     B -->|UTF-8 files| I[Paths, literal hits and line ranges]
-    B -->|Language detection| J[Tree-sitter WASM]
+    B -->|Language detection| J[Native Tree-sitter or WASM]
     J --> C[Symbols + references]
     C --> D[(In-memory indexes)]
     D -->|Bun snapshot| E[(Cache on disk)]
@@ -429,6 +441,7 @@ Add the `mcpServers` block to `~/.gemini/settings.json`, or to `.gemini/settings
 | `LATENTCONTEXT_DATA_DIR` | Directory for `memory.db`, `server.log`, and `code-index/`. Overrides every other storage setting. |
 | `LATENTCONTEXT_CONFIG` | Path to a `latentcontext.config.json` to load. |
 | `LATENTCONTEXT_ALLOW_PROJECT_CONFIG` | Set to `1` to also read `latentcontext.config.json` from the launched project. |
+| `LATENTCONTEXT_WASM_ONLY` | Set to `1` to force the bundled WebAssembly parsers for indexing. No compiler is needed to run the executable. |
 | `LATENTCONTEXT_HIDE_CONSOLE` | Windows only. Set to `0` to keep the console window visible. |
 
 ### Storage
@@ -479,7 +492,7 @@ Diagnostics go to `server.log` in the data directory. After the MCP handshake, r
 
 After a pull request merges into `main`, [GitHub Actions](.github/workflows/merged-branch.yml) deletes its source branch in this repository. It keeps protected branches, branches used by other open pull requests, and branches with newer commits. Fork branches stay untouched.
 
-Use Bun 1.5.0 for development. The lockfile pins the dependencies. From the repository root, run
+Use Bun 1.5.0 for development. Native builds also need GCC or Clang on Linux, Xcode Command Line Tools on macOS, or Clang with the Windows SDK and MSVC build tools on Windows. Set `CC` to choose the C compiler. From the repository root, run
 
 ```sh
 bun install --frozen-lockfile --ignore-scripts
@@ -489,12 +502,14 @@ bun audit
 
 Run `bun run benchmark:retrieval` to reproduce the [session memory benchmark](benchmarks/README.md#session-memory-retrieval).
 
-`bun run build` creates the executable in `dist/`. `bun run dev` watches the TypeScript source. CI builds each platform natively and runs the isolated server checks before releasing. Set `LC_MODEL` to a local MiniLM directory to enable the optional semantic retrieval check.
+`bun run build` creates the executable in `dist/`. The build downloads [pinned Tree-sitter sources](native/sources.json) from GitHub, checks each archive against its SHA-256 digest and compiles the 19 grammar queries. It caches the source archives and object files in `dist/native/`. [Build notes](native/README.md) cover query changes and verification.
+
+`bun scripts/build.ts --wasm-only` builds with the existing WebAssembly grammars and skips the C toolchain and source downloads. `bun run dev` also uses WebAssembly. CI tests the native and fallback paths on each platform. Set `LC_MODEL` to a local MiniLM directory to enable the optional semantic retrieval check.
 
 <details>
 <summary><b>Grammar sources</b></summary>
 
-Grammars for TypeScript, TSX, JavaScript, Python, Rust, Go, Java, C#, C++, Ruby, PHP, Bash, and PowerShell come from [`@vscode/tree-sitter-wasm`](https://github.com/microsoft/vscode-tree-sitter-wasm). The C, Kotlin, Scala, Lua, Zig, and Elixir grammars in [`grammars/`](grammars) are the prebuilt WebAssembly files published with `tree-sitter-c` 0.24.1, `@tree-sitter-grammars/tree-sitter-kotlin` 1.1.0, `tree-sitter-scala` 0.24.0, `@tree-sitter-grammars/tree-sitter-lua` 0.4.1, `@tree-sitter-grammars/tree-sitter-zig` 1.1.2, and `tree-sitter-elixir` 0.3.5.
+The WebAssembly grammars for TypeScript, TSX, JavaScript, Python, Rust, Go, Java, C#, C++, Ruby, PHP, Bash, and PowerShell come from [`@vscode/tree-sitter-wasm`](https://github.com/microsoft/vscode-tree-sitter-wasm). The C, Kotlin, Scala, Lua, Zig, and Elixir grammars in [`grammars/`](grammars) are the prebuilt WebAssembly files published with `tree-sitter-c` 0.24.1, `@tree-sitter-grammars/tree-sitter-kotlin` 1.1.0, `tree-sitter-scala` 0.24.0, `@tree-sitter-grammars/tree-sitter-lua` 0.4.1, `@tree-sitter-grammars/tree-sitter-zig` 1.1.2, and `tree-sitter-elixir` 0.3.5.
 </details>
 
 ## License

@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="398" viewBox="0 0 1280 398" role="img" aria-labelledby="title description">
+<title id="title">Index and return a function body</title>
+<desc id="description">Code Index MCP and Latent Context each build their full index and return the same verified source lines. Median of six fresh launches in seconds. Lower is better.</desc>
+<rect x="1" y="1" width="1278" height="396" rx="16" fill="#0a0a0a" stroke="#333"/>
+<g font-family="Geist, Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Arial, sans-serif">
+<text x="32" y="48" text-anchor="start" font-size="30" fill="#fafafa" font-weight="600">Index and return a function body</text>
+<text x="32" y="79" text-anchor="start" font-size="18" fill="#aaa" font-weight="400">Median seconds from launch  ·  Six launches per tool on Linux x64  ·  Lower is better</text>
+<rect x="887.1" y="44.1" width="9.8" height="9.8" rx="1.2" fill="#0a0a0a" stroke="#b4b4b4" stroke-width="2"/>
+<text x="909" y="55" text-anchor="start" font-size="18" fill="#b4b4b4" font-weight="500">Code Index MCP</text>
+<circle cx="1087.0" cy="49" r="6.4" fill="#58e5bc" stroke="#0a0a0a" stroke-width="1.5"/>
+<text x="1104" y="55" text-anchor="start" font-size="18" fill="#58e5bc" font-weight="500">Latent Context</text>
+<path d="M0.0 106L1280.0 106" stroke="#292929" stroke-width="1"/>
+<text x="32" y="144" text-anchor="start" font-size="18" fill="#fafafa" font-weight="550">Repository</text>
+<text x="221" y="144" text-anchor="start" font-size="19" fill="#fafafa" font-weight="550">Full index and source</text>
+<text x="1242" y="144" text-anchor="end" font-size="16" fill="#aaa" font-weight="500">Change</text>
+<text x="32" y="187" text-anchor="start" font-size="18" fill="#fafafa" font-weight="600">Linux x64</text>
+<text x="32" y="230" text-anchor="start" font-size="18" fill="#c8c8c8" font-weight="400">date-fns</text>
+<text x="32" y="271" text-anchor="start" font-size="18" fill="#c8c8c8" font-weight="400">es-toolkit</text>
+<text x="32" y="312" text-anchor="start" font-size="18" fill="#c8c8c8" font-weight="400">Prettier</text>
+<text x="32" y="353" text-anchor="start" font-size="18" fill="#c8c8c8" font-weight="400">Django</text>
+<text x="221" y="187" text-anchor="middle" font-size="15" fill="#aaa" font-weight="400" font-family="Geist Mono, SFMono-Regular, Consolas, monospace">0</text>
+<path d="M221.0 200L221.0 367" stroke="#292929" stroke-width="1"/>
+<text x="415" y="187" text-anchor="middle" font-size="15" fill="#aaa" font-weight="400" font-family="Geist Mono, SFMono-Regular, Consolas, monospace">4</text>
+<path d="M415.0 200L415.0 367" stroke="#292929" stroke-width="1"/>
+<text x="609" y="187" text-anchor="middle" font-size="15" fill="#aaa" font-weight="400" font-family="Geist Mono, SFMono-Regular, Consolas, monospace">8</text>
+<path d="M609.0 200L609.0 367" stroke="#292929" stroke-width="1"/>
+<text x="803" y="187" text-anchor="middle" font-size="15" fill="#aaa" font-weight="400" font-family="Geist Mono, SFMono-Regular, Consolas, monospace">12</text>
+<path d="M803.0 200L803.0 367" stroke="#292929" stroke-width="1"/>
+<text x="997" y="187" text-anchor="middle" font-size="15" fill="#aaa" font-weight="400" font-family="Geist Mono, SFMono-Regular, Consolas, monospace">16</text>
+<path d="M997.0 200L997.0 367" stroke="#292929" stroke-width="1"/>
+<path d="M395.4 224L244.8 224" stroke="#666" stroke-width="2"/>
+<rect x="390.5" y="219.1" width="9.8" height="9.8" rx="1.2" fill="#0a0a0a" stroke="#b4b4b4" stroke-width="2"/>
+<circle cx="244.8" cy="224" r="6.4" fill="#58e5bc" stroke="#0a0a0a" stroke-width="1.5"/>
+<text x="1074" y="230" text-anchor="end" font-size="17" fill="#b4b4b4" font-weight="400" font-family="Geist Mono, SFMono-Regular, Consolas, monospace">3.59</text>
+<text x="1089" y="230" text-anchor="middle" font-size="16" fill="#aaa" font-weight="400">→</text>
+<text x="1153" y="230" text-anchor="end" font-size="17" fill="#fafafa" font-weight="500" font-family="Geist Mono, SFMono-Regular, Consolas, monospace">0.49</text>
+<text x="1242" y="230" text-anchor="end" font-size="17" fill="#58e5bc" font-weight="500" font-family="Geist Mono, SFMono-Regular, Consolas, monospace">−86.4%</text>
+<path d="M510.6 265L249.2 265" stroke="#666" stroke-width="2"/>
+<rect x="505.7" y="260.1" width="9.8" height="9.8" rx="1.2" fill="#0a0a0a" stroke="#b4b4b4" stroke-width="2"/>
+<circle cx="249.2" cy="265" r="6.4" fill="#58e5bc" stroke="#0a0a0a" stroke-width="1.5"/>
+<text x="1074" y="271" text-anchor="end" font-size="17" fill="#b4b4b4" font-weight="400" font-family="Geist Mono, SFMono-Regular, Consolas, monospace">5.97</text>
+<text x="1089" y="271" text-anchor="middle" font-size="16" fill="#aaa" font-weight="400">→</text>
+<text x="1153" y="271" text-anchor="end" font-size="17" fill="#fafafa" font-weight="500" font-family="Geist Mono, SFMono-Regular, Consolas, monospace">0.58</text>
+<text x="1242" y="271" text-anchor="end" font-size="17" fill="#58e5bc" font-weight="500" font-family="Geist Mono, SFMono-Regular, Consolas, monospace">−90.3%</text>
+<path d="M658.6 306L272.6 306" stroke="#666" stroke-width="2"/>
+<rect x="653.7" y="301.1" width="9.8" height="9.8" rx="1.2" fill="#0a0a0a" stroke="#b4b4b4" stroke-width="2"/>
+<circle cx="272.6" cy="306" r="6.4" fill="#58e5bc" stroke="#0a0a0a" stroke-width="1.5"/>
+<text x="1074" y="312" text-anchor="end" font-size="17" fill="#b4b4b4" font-weight="400" font-family="Geist Mono, SFMono-Regular, Consolas, monospace">9.02</text>
+<text x="1089" y="312" text-anchor="middle" font-size="16" fill="#aaa" font-weight="400">→</text>
+<text x="1153" y="312" text-anchor="end" font-size="17" fill="#fafafa" font-weight="500" font-family="Geist Mono, SFMono-Regular, Consolas, monospace">1.06</text>
+<text x="1242" y="312" text-anchor="end" font-size="17" fill="#58e5bc" font-weight="500" font-family="Geist Mono, SFMono-Regular, Consolas, monospace">−88.2%</text>
+<path d="M850.4 347L329.5 347" stroke="#666" stroke-width="2"/>
+<rect x="845.5" y="342.1" width="9.8" height="9.8" rx="1.2" fill="#0a0a0a" stroke="#b4b4b4" stroke-width="2"/>
+<circle cx="329.5" cy="347" r="6.4" fill="#58e5bc" stroke="#0a0a0a" stroke-width="1.5"/>
+<text x="1074" y="353" text-anchor="end" font-size="17" fill="#b4b4b4" font-weight="400" font-family="Geist Mono, SFMono-Regular, Consolas, monospace">12.98</text>
+<text x="1089" y="353" text-anchor="middle" font-size="16" fill="#aaa" font-weight="400">→</text>
+<text x="1153" y="353" text-anchor="end" font-size="17" fill="#fafafa" font-weight="500" font-family="Geist Mono, SFMono-Regular, Consolas, monospace">2.24</text>
+<text x="1242" y="353" text-anchor="end" font-size="17" fill="#58e5bc" font-weight="500" font-family="Geist Mono, SFMono-Regular, Consolas, monospace">−82.8%</text>
+</g>
+</svg>

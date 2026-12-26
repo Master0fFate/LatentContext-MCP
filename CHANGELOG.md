@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [4.2.4] - 2026-12-26
+
+- Build the 19 native Tree-sitter parsers and their queries into each standalone executable. Fall back to the bundled WebAssembly parsers if native loading fails.
+- Reuse up to 32 MiB of reads during a cold exact lookup, distribute large inputs across worker batches and stop invalid syntax probes early when only a clean parse can be accepted.
+- Order exact matches consistently and prefer implementations over TypeScript declaration files. Recognize Unicode function and class names in Python files without filename hints.
+- Start an idle scan worker during database setup when a saved index is present. Stop workers before writing the last graph snapshot on shutdown.
+- [Benchmark cold lookup, indexing and restarts](benchmarks/graph-v4.2.4.md) on Linux, macOS and Windows. Compare with the published v4.2.2 and v4.2.3 executables and verify every full graph digest.
+
 ## [4.2.3] - 2026-12-26
 
 - Prioritize exact names during cold indexing. Report `indexBuilding` with progress counts in early responses and wait for the complete index on misses and graph searches.
@@ -199,6 +207,7 @@ release. Tool names and schemas from 2.x are unchanged.
 
 - Storage isolation and stdio hardening.
 
+[4.2.4]: https://github.com/Master0fFate/LatentContext-MCP/compare/v4.2.3...v4.2.4
 [4.2.3]: https://github.com/Master0fFate/LatentContext-MCP/compare/v4.2.2...v4.2.3
 [4.2.2]: https://github.com/Master0fFate/LatentContext-MCP/compare/v4.2.1...v4.2.2
 [4.2.1]: https://github.com/Master0fFate/LatentContext-MCP/compare/v4.2.0...v4.2.1
