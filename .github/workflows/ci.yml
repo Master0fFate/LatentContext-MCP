@@ -46,6 +46,11 @@ jobs:
           LATENTCONTEXT_WASM_ONLY=1 bun test tests/package-smoke.test.ts --timeout 45000
       - if: matrix.os == 'ubuntu-latest'
         run: bun audit
+      - name: Validate benchmark data and README charts
+        if: matrix.os == 'ubuntu-latest' && !startsWith(github.ref, 'refs/tags/')
+        run: |
+          python3 benchmarks/coding/compare.py --report "$RUNNER_TEMP/indexing-v4.2.5.html"
+          git diff --exit-code -- benchmarks/coding/{indexing,repairs}{,-narrow}.svg
       - if: startsWith(github.ref, 'refs/tags/')
         name: Archive tested executable
         run: |
@@ -97,7 +102,10 @@ jobs:
           path: downloads
       - name: Build the offline report and verify the checked-in charts
         run: |
-          if [[ -f "benchmarks/coding/indexing-$GITHUB_REF_NAME.html.in" ]]; then
+          if [[ "$GITHUB_REF_NAME" == v4.2.5 ]]; then
+            python3 benchmarks/coding/compare.py --report "downloads/indexing-$GITHUB_REF_NAME.html"
+            git diff --exit-code -- benchmarks/coding/{indexing,repairs}{,-narrow}.svg
+          elif [[ -f "benchmarks/coding/indexing-$GITHUB_REF_NAME.html.in" ]]; then
             python3 benchmarks/coding/graph_chart.py --report "downloads/indexing-$GITHUB_REF_NAME.html"
             git diff --exit-code -- benchmarks/coding/graph.svg benchmarks/coding/deep.svg
           fi
@@ -108,7 +116,7 @@ jobs:
           cd downloads
           test "$(ls latentcontext-v* | wc -l)" -eq 3
           assets=(latentcontext-v*)
-          for result in ../benchmarks/{retrieval,cold,deep,restart}-"${GITHUB_REF_NAME}.jsonl"; do
+          for result in ../benchmarks/{retrieval,cold,deep,restart,sessions,agents}-"${GITHUB_REF_NAME}.jsonl"; do
             if [[ -f "$result" ]]; then
               cp "$result" .
               assets+=("${result##*/}")

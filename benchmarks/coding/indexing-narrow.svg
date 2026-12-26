@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="414" viewBox="0 0 360 414" role="img" aria-labelledby="title desc">
+<title id="title">Index and return a function</title><desc id="desc">Median seconds to start, index a repository and return verified lines. Lower is better. date-fns took 0.46 s with Latent Context and 3.78 s with Code Index MCP. es-toolkit took 0.56 s with Latent Context and 6.19 s with Code Index MCP. Prettier took 1.04 s with Latent Context and 9.33 s with Code Index MCP. Django took 2.26 s with Latent Context and 13.70 s with Code Index MCP.</desc>
+<style>text{font-family:Geist,Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;fill:#1f2328}
+.num{font-variant-numeric:tabular-nums;font-weight:550}
+.title{font-weight:650;letter-spacing:-.65px}
+.label{font-weight:550}
+.note,.tick{fill:#57606a}
+.grid{stroke:#808894;stroke-opacity:.26;fill:none}
+.rule{stroke:#808894;stroke-opacity:.38;fill:none}
+.link{stroke:#89939e;stroke-opacity:.55;fill:none;stroke-width:2}
+.latent{color:#008575}
+.rg{color:#3079cd}
+.index{color:#8561c9}
+.ast{color:#bc611b}
+.dot{fill:currentColor}
+.track{stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-opacity:.7}
+@media (prefers-color-scheme:dark){
+text{fill:#e6edf3}
+.note,.tick{fill:#a3adba}
+.latent{color:#38d5ba}
+.rg{color:#64b0ff}
+.index{color:#b399ff}
+.ast{color:#f6a35e}
+}</style>
+<text x="10" y="28" font-size="21" text-anchor="start" class="title">Index and return a function</text>
+<text x="10" y="51" font-size="14" text-anchor="start" class="note">Cold start  ·  Linux x64  ·  Median seconds</text>
+<text x="10" y="70" font-size="14" text-anchor="start" class="note">6 runs per tool and repository  ·  Lower is better</text>
+<g class="dot latent" transform="translate(17.00 100.00) scale(0.87)"><circle r="6.5"/></g>
+<text x="30" y="105" font-size="14" text-anchor="start" class="label">Latent Context</text>
+<g class="dot index" transform="translate(192.00 100.00) scale(0.87)"><path d="M0 -8 8 0 0 8 -8 0Z"/></g>
+<text x="205" y="105" font-size="14" text-anchor="start" class="label">Code Index MCP</text>
+<path d="M10.00 120.00L350.00 120.00" class="rule"/>
+<text x="10" y="146" font-size="15" text-anchor="start" class="label">date-fns</text>
+<path d="M16.00 166.00L344.00 166.00" class="grid"/>
+<g class="dot latent" transform="translate(200.00 141.00) scale(0.68)"><circle r="6.5"/></g>
+<text x="263" y="146" font-size="14" text-anchor="end" class="num">0.46 s</text>
+<g class="dot index" transform="translate(284.00 141.00) scale(0.68)"><path d="M0 -8 8 0 0 8 -8 0Z"/></g>
+<text x="349" y="146" font-size="14" text-anchor="end" class="num">3.78 s</text>
+<text x="10" y="213" font-size="15" text-anchor="start" class="label">es-toolkit</text>
+<path d="M16.00 233.00L344.00 233.00" class="grid"/>
+<g class="dot latent" transform="translate(200.00 208.00) scale(0.68)"><circle r="6.5"/></g>
+<text x="263" y="213" font-size="14" text-anchor="end" class="num">0.56 s</text>
+<g class="dot index" transform="translate(284.00 208.00) scale(0.68)"><path d="M0 -8 8 0 0 8 -8 0Z"/></g>
+<text x="349" y="213" font-size="14" text-anchor="end" class="num">6.19 s</text>
+<text x="10" y="280" font-size="15" text-anchor="start" class="label">Prettier</text>
+<path d="M16.00 300.00L344.00 300.00" class="grid"/>
+<g class="dot latent" transform="translate(200.00 275.00) scale(0.68)"><circle r="6.5"/></g>
+<text x="263" y="280" font-size="14" text-anchor="end" class="num">1.04 s</text>
+<g class="dot index" transform="translate(284.00 275.00) scale(0.68)"><path d="M0 -8 8 0 0 8 -8 0Z"/></g>
+<text x="349" y="280" font-size="14" text-anchor="end" class="num">9.33 s</text>
+<text x="10" y="347" font-size="15" text-anchor="start" class="label">Django</text>
+<path d="M16.00 367.00L344.00 367.00" class="grid"/>
+<g class="dot latent" transform="translate(200.00 342.00) scale(0.68)"><circle r="6.5"/></g>
+<text x="263" y="347" font-size="14" text-anchor="end" class="num">2.26 s</text>
+<g class="dot index" transform="translate(284.00 342.00) scale(0.68)"><path d="M0 -8 8 0 0 8 -8 0Z"/></g>
+<text x="349" y="347" font-size="14" text-anchor="end" class="num">13.70 s</text>
+<path d="M25.37 166.00L93.43 166.00" class="link"/>
+<g class="dot latent" transform="translate(25.37 166.00) scale(0.89)"><circle r="6.5"/></g>
+<g class="dot index" transform="translate(93.43 166.00) scale(0.89)"><path d="M0 -8 8 0 0 8 -8 0Z"/></g>
+<path d="M27.41 233.00L142.91 233.00" class="link"/>
+<g class="dot latent" transform="translate(27.41 233.00) scale(0.89)"><circle r="6.5"/></g>
+<g class="dot index" transform="translate(142.91 233.00) scale(0.89)"><path d="M0 -8 8 0 0 8 -8 0Z"/></g>
+<path d="M37.29 300.00L207.21 300.00" class="link"/>
+<g class="dot latent" transform="translate(37.29 300.00) scale(0.89)"><circle r="6.5"/></g>
+<g class="dot index" transform="translate(207.21 300.00) scale(0.89)"><path d="M0 -8 8 0 0 8 -8 0Z"/></g>
+<path d="M62.27 367.00L296.83 367.00" class="link"/>
+<g class="dot latent" transform="translate(62.27 367.00) scale(0.89)"><circle r="6.5"/></g>
+<g class="dot index" transform="translate(296.83 367.00) scale(0.89)"><path d="M0 -8 8 0 0 8 -8 0Z"/></g>
+<path d="M16.00 377.00L16.00 380.00" class="grid"/>
+<text x="16" y="404" font-size="13" text-anchor="middle" class="tick">0</text>
+<path d="M98.00 377.00L98.00 380.00" class="grid" stroke-dasharray="3 4"/>
+<text x="98" y="404" font-size="13" text-anchor="middle" class="tick">4</text>
+<path d="M180.00 377.00L180.00 380.00" class="grid" stroke-dasharray="3 4"/>
+<text x="180" y="404" font-size="13" text-anchor="middle" class="tick">8</text>
+<path d="M262.00 377.00L262.00 380.00" class="grid" stroke-dasharray="3 4"/>
+<text x="262" y="404" font-size="13" text-anchor="middle" class="tick">12</text>
+<path d="M344.00 377.00L344.00 380.00" class="grid" stroke-dasharray="3 4"/>
+<text x="344" y="404" font-size="13" text-anchor="middle" class="tick">16</text>
+<path d="M16.00 380.00L344.00 380.00" class="rule"/>
+</svg>

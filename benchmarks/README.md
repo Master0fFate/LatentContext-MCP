@@ -1,8 +1,12 @@
-# Two-file coding benchmark
+# LatentContext benchmarks
 
-Across 12 attempts per method, Latent Context used **1,352 fewer tokens (22.2%)** and **7.49 fewer seconds (11.3%)** than ripgrep. It used fewer tokens in 11 pairs and less time in eight. Code Index MCP and ast-grep MCP each solved one more case.
+The [v4.2.5 results](graph-v4.2.5.md) cover cached restarts, cold lookups, full indexing and resource use. The [function body comparison](graph-v4.2.5.md#function-body-comparison) and [coding tasks](graph-v4.2.5.md#coding-tasks) compare Latent Context with other tools on Linux.
 
-![Total model tokens, elapsed seconds and successful repairs for each search method](coding/agents.svg)
+[Open the README charts](../README.md#performance) · [Download the offline tables and export CSV](https://github.com/Master0fFate/LatentContext-MCP/releases/download/v4.2.5/indexing-v4.2.5.html)
+
+## Two-file coding benchmark
+
+These archived results are from v4.2.0. Across 12 attempts per method, Latent Context used **1,352 fewer tokens (22.2%)** and **7.49 fewer seconds (11.3%)** than ripgrep. It used fewer tokens in 11 pairs and less time in eight. Code Index MCP and ast-grep MCP each solved one more case.
 
 [Download the filterable report](https://github.com/Master0fFate/LatentContext-MCP/releases/download/v4.2.0/report.html) · [Per-turn usage, actions and outcomes](coding/results.jsonl) · [Measured run](https://github.com/Master0fFate/LatentContext-MCP/actions/runs/51867735865)
 
@@ -25,7 +29,7 @@ Each cell gives total tokens, elapsed time and repairs passed across four attemp
 | Qwen2.5 Coder 3B Instruct | 1,533 · 21.51 s · 2/4 | 1,938 · 21.35 s · 2/4 | 2,143 · 26.88 s · 3/4 | 1,848 · 22.82 s · 3/4 |
 | LFM2.5 1.2B Instruct | 2,231 · 10.74 s · 0/4 | 2,863 · 11.48 s · 0/4 | 3,722 · 17.37 s · 0/4 | 2,811 · 13.87 s · 0/4 |
 
-Five model and task pairs passed with every tool. On that small subset, Latent Context used 1,186 tokens in 29.02 s, ripgrep 1,626 in 37.01 s, Code Index MCP 2,186 in 54.33 s and ast-grep MCP 1,559 in 38.88 s. Failures are included in the main chart. The smallest model failed every repair, and the two 6/12 methods solved different subsets.
+Five model and task pairs passed with every tool. On that small subset, Latent Context used 1,186 tokens in 29.02 s, ripgrep 1,626 in 37.01 s, Code Index MCP 2,186 in 54.33 s and ast-grep MCP 1,559 in 38.88 s. The totals above include failed attempts. The smallest model failed every repair, and the two 6/12 methods solved different subsets.
 
 ### Why there are two runs
 
@@ -103,11 +107,11 @@ For timing, put the two pinned checkouts under `LC_LAB` and run `python3 benchma
 
 ## Full graph indexing
 
-See the [v4.2.4 timing tables and methods](graph-v4.2.4.md) for the cold launches, saved graph restarts and the separate 48-run comparison with Code Index MCP.
+See the [v4.2.5 timing tables and methods](graph-v4.2.5.md) and the [v4.2.4 results](graph-v4.2.4.md) for the original restart regressions.
 
 ## Cold startup
 
-The results below are from v4.2.3. See the [v4.2.4 comparison](graph-v4.2.4.md) for updated timings on the same repositories.
+The results below are from v4.2.3. See the [v4.2.5 comparison](graph-v4.2.5.md) for updated timings on the same repositories.
 
 Median time to the first exact lookup fell **42.3–72.8%** from v4.2.2 across four repositories. It was **47.5–57.3%** below v4.2.0, the last version before automatic language detection.
 

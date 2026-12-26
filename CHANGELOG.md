@@ -4,6 +4,13 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [4.2.5] - 2026-12-26
+
+- Restore names, word matches and caller links directly from compact, checksummed snapshots. Check current files in parallel and rebuild the code index once on upgrade.
+- Detect offline edits using change times as well as file sizes and modification times. Save complete snapshots with an atomic rename.
+- Start the standalone executable from Bun bytecode. Skip repeated ranking on exact hits, stream single-reference matches from the native parser and use a third worker on three-core machines once priority results are ready.
+- [Compare restarts, 72-call sessions and cold indexing](benchmarks/graph-v4.2.5.md) on Linux, macOS and Windows. Publish raw trials, an offline CSV export and two transparent README charts comparing tools.
+
 ## [4.2.4] - 2026-12-26
 
 - Build the 19 native Tree-sitter parsers and their queries into each standalone executable. Fall back to the bundled WebAssembly parsers if native loading fails.
@@ -207,6 +214,7 @@ release. Tool names and schemas from 2.x are unchanged.
 
 - Storage isolation and stdio hardening.
 
+[4.2.5]: https://github.com/Master0fFate/LatentContext-MCP/compare/v4.2.4...v4.2.5
 [4.2.4]: https://github.com/Master0fFate/LatentContext-MCP/compare/v4.2.3...v4.2.4
 [4.2.3]: https://github.com/Master0fFate/LatentContext-MCP/compare/v4.2.2...v4.2.3
 [4.2.2]: https://github.com/Master0fFate/LatentContext-MCP/compare/v4.2.1...v4.2.2

@@ -65,7 +65,7 @@ Everything runs in-process over stdio. No database server, no native build step,
 
 ## Quick start
 
-1. Download [v4.2.4](https://github.com/Master0fFate/LatentContext-MCP/releases/tag/v4.2.4) for [Windows x64](https://github.com/Master0fFate/LatentContext-MCP/releases/download/v4.2.4/latentcontext-v4.2.4-windows-x64.zip), [Linux x64 with glibc](https://github.com/Master0fFate/LatentContext-MCP/releases/download/v4.2.4/latentcontext-v4.2.4-linux-x64.tar.gz) or [macOS on Apple Silicon](https://github.com/Master0fFate/LatentContext-MCP/releases/download/v4.2.4/latentcontext-v4.2.4-macos-arm64.tar.gz).
+1. Download [v4.2.5](https://github.com/Master0fFate/LatentContext-MCP/releases/tag/v4.2.5) for [Windows x64](https://github.com/Master0fFate/LatentContext-MCP/releases/download/v4.2.5/latentcontext-v4.2.5-windows-x64.zip), [Linux x64 with glibc](https://github.com/Master0fFate/LatentContext-MCP/releases/download/v4.2.5/latentcontext-v4.2.5-linux-x64.tar.gz) or [macOS on Apple Silicon](https://github.com/Master0fFate/LatentContext-MCP/releases/download/v4.2.5/latentcontext-v4.2.5-macos-arm64.tar.gz).
 2. Extract `latentcontext` or `latentcontext.exe` to a permanent location. The archive includes the runtime. No separate package manager, Node.js or Bun installation is required.
 3. Set your MCP host's command to the absolute path and restart the host. On Windows, for example, use `C:/Tools/LatentContext/latentcontext.exe`.
 
@@ -79,7 +79,7 @@ Everything runs in-process over stdio. No database server, no native build step,
 }
 ```
 
-The server communicates over standard input and output. Launch it through your host. Compare the SHA-256 digest of your archive with [`SHA256SUMS`](https://github.com/Master0fFate/LatentContext-MCP/releases/download/v4.2.4/SHA256SUMS). Binaries do not have a publisher certificate or Apple notarization.
+The server communicates over standard input and output. Launch it through your host. Compare the SHA-256 digest of your archive with [`SHA256SUMS`](https://github.com/Master0fFate/LatentContext-MCP/releases/download/v4.2.5/SHA256SUMS). Binaries do not have a publisher certificate or Apple notarization.
 
 ### Try session memory
 
@@ -95,7 +95,7 @@ The retrieval should include the release checklist you just stored. See [Memory]
 
 ### Upgrading from v4.2.x or v4.1.x
 
-Stop the server and replace the executable. Keep your configuration and database. The symbol index rebuilds once. Local embeddings still require opt-in. On first use, the executable extracts its verified parser library into `~/.cache/latentcontext/` under your home directory. If that location is read-only or the OS blocks loading the library, indexing uses the bundled WebAssembly parsers. Local embeddings still need a writable user cache.
+Stop the server and replace the executable. Keep your configuration and database. v4.2.5 rebuilds each project’s code index once. Later starts reuse the new snapshot. Local embeddings still require opt-in. On first use, the executable extracts its verified parser library into `~/.cache/latentcontext/` under your home directory. If that location is read-only or the OS blocks loading the library, indexing uses the bundled WebAssembly parsers. Local embeddings still need a writable user cache.
 
 ### Upgrading from v4.0
 
@@ -147,14 +147,14 @@ code_explore { "query": "src/server.ts" }
 
 **First lookup.** On a fresh index with at least 512 eligible files, send an exact `lookup`, `callers` or `edit` during the initial scan. LatentContext checks the eligible files for those names, parses matching files first and reuses up to 32 MiB of those reads per project for the rest of the graph. The default profile can return `structuredContent.indexBuilding: true` while other files are still being parsed. File and symbol counts then reflect progress. Missing names, fuzzy searches and `source` wait for the full graph.
 
-Exact hits for a name in the same project list implementations before TypeScript declaration files. File path and line number break ties, so worker timing does not change the order.
+Exact hits for a name in the same project list implementations before TypeScript declaration files. File path and line number break ties. For fuzzy searches with equal scores, results can vary with the order in which workers finish files. Reopening an unchanged snapshot preserves that order.
 
 **Code-only setup.** Add `"env": {"LATENTCONTEXT_CODE_ONLY":"1"}` alongside `command` for agents that need only `code_explore`. This skips memory database startup, omits structured metadata and loads the project graph on demand. A scoped first edit parses candidate files only. The default profile keeps all 11 tools.
 
 A shortened response for `"referencesTo resolveRef"` shows how the two functions connect in this repository.
 
 ```text
-70 files, 849 symbols indexed.
+75 files, 927 symbols indexed.
 
 ## src/code-explore.ts
 function referencesTo L111-117 · function resolveRef L95-109
@@ -175,62 +175,49 @@ function referencesTo L111-117 · function resolveRef L95-109
 referencesTo → resolveRef
 
 ## References and calls
-referencesTo ← localize src/review.ts:121, impactOf src/code-explore.ts:216, explore src/code-explore.ts:434, explore src/code-explore.ts:502, (top level) src/review.ts:3
-referencesTo → resolveRef src/code-explore.ts:95
+referencesTo ← impactOf src/code-explore.ts:231, explore src/code-explore.ts:462, explore src/code-explore.ts:530, localize src/review.ts:121, (top level) tests/code-cache.test.ts:65, (top level) src/review.ts:3, (top level) tests/code-cache.test.ts:7
+referencesTo → Lookup.get src/code-cache.ts:23, resolveRef src/code-explore.ts:95
 resolveRef ← referencesTo src/code-explore.ts:115, callees src/code-explore.ts:124
-resolveRef → directoryOf src/code-explore.ts:91
+resolveRef → Lookup.get src/code-cache.ts:23, directoryOf src/code-explore.ts:91
 
 ## Impact
-6 symbols in 5 files reach referencesTo within 3 hops.
+9 symbols in 6 files reach referencesTo within 3 hops.
 ```
 
 ### Performance
 
-#### Cold startup and full indexing
+With a saved graph, v4.2.5 cut the median wait for the first full source answer by **32.6–63.0%** versus v4.2.4. It finished sooner in **144 of 144 paired rounds**. All 432 restarts across three versions reopened the index without reparsing a file.
 
-Across four repositories on Linux, macOS and Windows, v4.2.4 cut the median wait for the full graph and first `source` reply by **34.8–52.2%** versus v4.2.3. Median time to the first exact lookup fell **19.5–65.7%**. All 324 completed indexes matched the v4.2.3 graph for their repository.
+With an empty cache, median time to the first exact lookup fell **6.7–30.5%**. Time to the first source reply with a complete graph fell **1.8–32.9%**. We tested date-fns, es-toolkit, Prettier and Django on Linux x64, macOS arm64 and Windows x64.
 
-![Median seconds from launch through lookup and full graph, with results for all three platforms](benchmarks/coding/graph.svg)
+[All timings and methods](benchmarks/graph-v4.2.5.md) · [Download the offline report with CSV export](https://github.com/Master0fFate/LatentContext-MCP/releases/download/v4.2.5/indexing-v4.2.5.html)
 
-Warm lookup medians were 0.45–0.71 ms. The largest increase was 0.29 ms for es-toolkit on macOS.
+#### Full index and function body
 
-[Download the interactive benchmark report](https://github.com/Master0fFate/LatentContext-MCP/releases/download/v4.2.4/indexing-v4.2.4.html) · [Timing tables and method](benchmarks/graph-v4.2.4.md) · [Raw trials](benchmarks/cold-v4.2.4.jsonl)
+On Linux x64, Latent Context took **83.5–91.0% less time** than Code Index MCP to start, index the project and return the requested function. Both servers returned every required line. They use different file filters and return different surrounding context. [Compare file counts and repeat requests](benchmarks/graph-v4.2.5.md#function-body-comparison).
 
-In a separate Linux x64 test, Latent Context took **82.8–90.3% less time** than Code Index MCP to start, build a full index and return the requested function body. Both servers returned every required line. Their file filters and additional output differ. [See the paired results and file counts](benchmarks/graph-v4.2.4.md#full-index-and-function-body)
-
-![Time to build a full index and return a verified function body on Linux](benchmarks/coding/deep.svg)
+<picture>
+  <source media="(max-width: 640px)" srcset="benchmarks/coding/indexing-narrow.svg">
+  <img width="960" src="benchmarks/coding/indexing.svg" alt="Median seconds for Latent Context and Code Index MCP on Linux. date-fns 0.46 and 3.78, es-toolkit 0.56 and 6.19, Prettier 1.04 and 9.33, Django 2.26 and 13.70.">
+</picture>
 
 #### Two-file repairs
 
-In the separate v4.2.0 agent benchmark, three models each attempted four seeded, two-file repairs in date-fns and es-toolkit with each tool. The models searched for named functions, submitted patches and could retry once after a failure. The harness ran focused tests. Totals include failed attempts and all model turns.
+Three models each attempted four seeded repairs in date-fns and es-toolkit with each tool. **Latent Context used 22.2% fewer tokens and 15.7% less total time than ripgrep.** Both passed 6 of 12 repairs. Code Index MCP passed 7. Each combination ran once on Linux.
 
-![Latent Context used 4,727 tokens in 58.54 seconds and passed 6 of 12. Ripgrep passed 6, Code Index MCP and ast-grep MCP each passed 7.](benchmarks/coding/agents.svg)
+<picture>
+  <source media="(max-width: 640px)" srcset="benchmarks/coding/repairs-narrow.svg">
+  <img width="960" src="benchmarks/coding/repairs.svg" alt="Latent Context used 4,728 tokens in 75.08 seconds and passed 6 of 12. Ripgrep used 6,080 in 89.07 seconds and passed 6. Code Index MCP used 7,590 in 124.06 seconds and passed 7. Ast-grep MCP used 5,826 in 93.76 seconds and passed 6.">
+</picture>
 
-**Latent Context used 22.2% fewer tokens and 11.3% less elapsed time than ripgrep.** Both passed 6 of 12 attempts. Latent Context used 37.8% fewer tokens than Code Index MCP and 19.7% fewer than ast-grep MCP. Both other servers passed 7 of 12. Ripgrep had the fastest search alone. Each combination ran once, so timings are indicative.
-
-[Methods and results by model](benchmarks/README.md) · [Filter by model or project (HTML download)](https://github.com/Master0fFate/LatentContext-MCP/releases/download/v4.2.0/report.html) · [All 48 attempts](benchmarks/coding/results.jsonl)
+[Results by model and search method](benchmarks/graph-v4.2.5.md#coding-tasks) · [All 48 attempts](benchmarks/agents-v4.2.5.jsonl)
 
 ### How it works
 
-```mermaid
-flowchart LR
-    A[Project files] -->|scan + .gitignore| B(Worker pool)
-    B -->|UTF-8 files| I[Paths, literal hits and line ranges]
-    B -->|Language detection| J[Native Tree-sitter or WASM]
-    J --> C[Symbols + references]
-    C --> D[(In-memory indexes)]
-    D -->|Bun snapshot| E[(Cache on disk)]
-    F[File watchers] -->|dirty paths| D
-    G[code_explore] --> D
-    D --> H[Ranked source + call graph]
-```
-
-1. **Scan.** A worker walks the project, honours nested `.gitignore` files, and skips dependency and build caches such as `node_modules`, `.venv`, and `.next`.
-2. **Detect and parse.** Changed files are checked for a matching language and parsed in parallel by up to eight worker threads. Each language has its own query for definitions, calls, inheritance, imports, and type references.
-3. **Index.** Symbols land in hash maps keyed by exact name, by sub-word (`loadUserProfile` → `load`, `user`, `profile`), and by reference name. Updates are incremental per file.
-4. **Rank.** Queries are scored by exact and owner-qualified name hits, case-folded matches, IDF-weighted sub-words, prefixes, and file paths.
-5. **Connect.** The top matches are linked by a bounded breadth-first search over the call graph. Intermediate functions on a path are pulled into the result.
-6. **Render.** Source is read fresh from disk, merged into line ranges, and trimmed to the token budget. Large classes are shown as an outline of their members.
+1. **Scan and restore.** A worker checks the project tree and nested `.gitignore` files while the server opens the saved index. The first search waits for the file checks.
+2. **Detect and parse.** Up to eight workers identify the language of each changed file and extract definitions, calls, imports and type references. On a fresh build, exact lookups get priority.
+3. **Search.** The index maps names, parts of names and references to their locations. Exact hits bypass fuzzy ranking. Saved entries turn into objects only when a search or edit needs them.
+4. **Connect and render.** A bounded search follows calls between matches. The server reads source from disk, merges line ranges and trims the answer to the token budget.
 
 ### Freshness
 
@@ -240,7 +227,7 @@ flowchart LR
 | Linux | One watcher per indexed directory | Re-parse only the touched files |
 | Any, if watching fails | None | Fast full rescan in a worker before each query |
 
-A `.gitignore` edit or a large burst of changes, such as a branch switch, triggers one rescan. The index persists to `<data dir>/code-index/` and is reused on the next start.
+A `.gitignore` edit or a large burst of changes, such as a branch switch, triggers one rescan. The server saves the index in `<data dir>/code-index/`. On restart it checks the snapshot checksum, version, project root and parser settings, then compares paths, sizes, modification times and change times with the files on disk. Unchanged files skip parsing. A damaged or incompatible snapshot triggers a fresh index. A filesystem that preserves all three metadata fields across an offline edit can hide that change.
 
 ### Automatic language detection
 

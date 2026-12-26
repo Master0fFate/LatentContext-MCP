@@ -2,8 +2,6 @@
 
 Across four repositories on Linux, macOS and Windows, v4.2.4 cut the median wait for the full graph and first `source` reply by **34.8–52.2%** versus v4.2.3. Median time to the first exact lookup fell **19.5–65.7%**. All 324 completed indexes matched the v4.2.3 graph for their repository. Against v4.2.2, the release before priority lookups, the full graph arrived **24.9–49.7%** sooner and the first lookup arrived **67.8–93.1%** sooner.
 
-![Cold startup by platform and repository](coding/graph.svg)
-
 [Interactive report (HTML)](https://github.com/Master0fFate/LatentContext-MCP/releases/download/v4.2.4/indexing-v4.2.4.html) · [GitHub Actions run](https://github.com/Master0fFate/LatentContext-MCP/actions/runs/51886148965) · [Tested revision](https://github.com/Master0fFate/LatentContext-MCP/commit/1561d35035f2dccaf42f9c74ab2f3b0d175ae0f1) · [All 324 launches](cold-v4.2.4.jsonl) · [Function body comparison](#full-index-and-function-body)
 
 ## What the timer includes
@@ -156,8 +154,6 @@ The Linux test also collected per-process usage with `wait4`. Each row gives med
 ## Full index and function body
 
 In a separate Linux x64 test, Latent Context took **82.8–90.3% less time** than Code Index MCP to start, build a full index and return the requested function body. Both servers returned every required line. Their file filters and additional output differ.
-
-![Median cold launch, indexing and function body retrieval in seconds](coding/deep.svg)
 
 [Paired trials](deep-v4.2.4.jsonl) · [Harness](coding/deep.py) · [Code Index MCP revision](https://github.com/johnhuang316/code-index-mcp/tree/543f028442d98109f8835c42e22b13f870b71be7)
 

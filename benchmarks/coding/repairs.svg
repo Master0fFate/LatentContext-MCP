@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="391" viewBox="0 0 960 391" role="img" aria-labelledby="title desc">
+<title id="title">Two-file coding tasks</title><desc id="desc">Totals include retries and failed attempts. Latent Context used 4,728 tokens in 75.08 seconds and passed 6 of 12. ripgrep used 6,080 tokens in 89.07 seconds and passed 6 of 12. Code Index MCP used 7,590 tokens in 124.06 seconds and passed 7 of 12. ast-grep MCP used 5,826 tokens in 93.76 seconds and passed 6 of 12.</desc>
+<style>text{font-family:Geist,Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;fill:#1f2328}
+.num{font-variant-numeric:tabular-nums;font-weight:550}
+.title{font-weight:650;letter-spacing:-.65px}
+.label{font-weight:550}
+.note,.tick{fill:#57606a}
+.grid{stroke:#808894;stroke-opacity:.26;fill:none}
+.rule{stroke:#808894;stroke-opacity:.38;fill:none}
+.link{stroke:#89939e;stroke-opacity:.55;fill:none;stroke-width:2}
+.latent{color:#008575}
+.rg{color:#3079cd}
+.index{color:#8561c9}
+.ast{color:#bc611b}
+.dot{fill:currentColor}
+.track{stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-opacity:.7}
+@media (prefers-color-scheme:dark){
+text{fill:#e6edf3}
+.note,.tick{fill:#a3adba}
+.latent{color:#38d5ba}
+.rg{color:#64b0ff}
+.index{color:#b399ff}
+.ast{color:#f6a35e}
+}</style>
+<text x="10" y="34" font-size="27" text-anchor="start" class="title">Two-file coding tasks</text>
+<text x="10" y="64" font-size="17" text-anchor="start" class="note">3 models   /   12 attempts per tool   /   Totals include retries and failed attempts</text>
+<text x="10" y="111" font-size="17" text-anchor="start" class="note">Tool</text>
+<text x="224" y="111" font-size="17" text-anchor="start" class="note">Total tokens</text>
+<text x="553" y="111" font-size="17" text-anchor="start" class="note">Elapsed seconds</text>
+<text x="948" y="111" font-size="17" text-anchor="end" class="note">Passed</text>
+<path d="M10.00 128.00L950.00 128.00" class="rule"/>
+<g class="dot latent" transform="translate(17.00 155.00) scale(1)"><circle r="6.5"/></g>
+<text x="36" y="161" font-size="19" text-anchor="start" class="label">Latent Context</text>
+<text x="948" y="161" font-size="18" text-anchor="end" class="num">6 / 12</text>
+<path d="M10.00 182.00L950.00 182.00" class="grid"/>
+<g class="dot rg" transform="translate(17.00 209.00) scale(1)"><rect x="-6" y="-6" width="12" height="12" rx="1.2"/></g>
+<text x="36" y="215" font-size="19" text-anchor="start" class="label">ripgrep</text>
+<text x="948" y="215" font-size="18" text-anchor="end" class="num">6 / 12</text>
+<path d="M10.00 236.00L950.00 236.00" class="grid"/>
+<g class="dot index" transform="translate(17.00 263.00) scale(1)"><path d="M0 -8 8 0 0 8 -8 0Z"/></g>
+<text x="36" y="269" font-size="19" text-anchor="start" class="label">Code Index MCP</text>
+<text x="948" y="269" font-size="18" text-anchor="end" class="num">7 / 12</text>
+<path d="M10.00 290.00L950.00 290.00" class="grid"/>
+<g class="dot ast" transform="translate(17.00 317.00) scale(1)"><path d="M0 -7.8 7.4 6 -7.4 6Z"/></g>
+<text x="36" y="323" font-size="19" text-anchor="start" class="label">ast-grep MCP</text>
+<text x="948" y="323" font-size="18" text-anchor="end" class="num">6 / 12</text>
+<path d="M224.00 128.00L224.00 344.00" class="grid"/>
+<text x="224" y="368" font-size="15" text-anchor="middle" class="tick">0</text>
+<path d="M271.75 128.00L271.75 344.00" class="grid" stroke-dasharray="3 4"/>
+<text x="271.75" y="368" font-size="15" text-anchor="middle" class="tick">2k</text>
+<path d="M319.50 128.00L319.50 344.00" class="grid" stroke-dasharray="3 4"/>
+<text x="319.5" y="368" font-size="15" text-anchor="middle" class="tick">4k</text>
+<path d="M367.25 128.00L367.25 344.00" class="grid" stroke-dasharray="3 4"/>
+<text x="367.25" y="368" font-size="15" text-anchor="middle" class="tick">6k</text>
+<path d="M415.00 128.00L415.00 344.00" class="grid" stroke-dasharray="3 4"/>
+<text x="415" y="368" font-size="15" text-anchor="middle" class="tick">8k</text>
+<text x="507" y="161" font-size="18" text-anchor="end" class="num">4,728</text>
+<path d="M224.00 155.00L336.88 155.00" class="track latent"/>
+<g class="dot latent" transform="translate(336.88 155.00) scale(0.9)"><circle r="6.5"/></g>
+<text x="507" y="215" font-size="18" text-anchor="end" class="num">6,080</text>
+<path d="M224.00 209.00L369.16 209.00" class="track rg"/>
+<g class="dot rg" transform="translate(369.16 209.00) scale(0.9)"><rect x="-6" y="-6" width="12" height="12" rx="1.2"/></g>
+<text x="507" y="269" font-size="18" text-anchor="end" class="num">7,590</text>
+<path d="M224.00 263.00L405.21 263.00" class="track index"/>
+<g class="dot index" transform="translate(405.21 263.00) scale(0.9)"><path d="M0 -8 8 0 0 8 -8 0Z"/></g>
+<text x="507" y="323" font-size="18" text-anchor="end" class="num">5,826</text>
+<path d="M224.00 317.00L363.10 317.00" class="track ast"/>
+<g class="dot ast" transform="translate(363.10 317.00) scale(0.9)"><path d="M0 -7.8 7.4 6 -7.4 6Z"/></g>
+<path d="M553.00 128.00L553.00 344.00" class="grid"/>
+<text x="553" y="368" font-size="15" text-anchor="middle" class="tick">0</text>
+<path d="M600.75 128.00L600.75 344.00" class="grid" stroke-dasharray="3 4"/>
+<text x="600.75" y="368" font-size="15" text-anchor="middle" class="tick">40</text>
+<path d="M648.50 128.00L648.50 344.00" class="grid" stroke-dasharray="3 4"/>
+<text x="648.5" y="368" font-size="15" text-anchor="middle" class="tick">80</text>
+<path d="M696.25 128.00L696.25 344.00" class="grid" stroke-dasharray="3 4"/>
+<text x="696.25" y="368" font-size="15" text-anchor="middle" class="tick">120</text>
+<path d="M744.00 128.00L744.00 344.00" class="grid" stroke-dasharray="3 4"/>
+<text x="744" y="368" font-size="15" text-anchor="middle" class="tick">160</text>
+<text x="836" y="161" font-size="18" text-anchor="end" class="num">75.08 s</text>
+<path d="M553.00 155.00L642.63 155.00" class="track latent"/>
+<g class="dot latent" transform="translate(642.63 155.00) scale(0.9)"><circle r="6.5"/></g>
+<text x="836" y="215" font-size="18" text-anchor="end" class="num">89.07 s</text>
+<path d="M553.00 209.00L659.33 209.00" class="track rg"/>
+<g class="dot rg" transform="translate(659.33 209.00) scale(0.9)"><rect x="-6" y="-6" width="12" height="12" rx="1.2"/></g>
+<text x="836" y="269" font-size="18" text-anchor="end" class="num">124.06 s</text>
+<path d="M553.00 263.00L701.10 263.00" class="track index"/>
+<g class="dot index" transform="translate(701.10 263.00) scale(0.9)"><path d="M0 -8 8 0 0 8 -8 0Z"/></g>
+<text x="836" y="323" font-size="18" text-anchor="end" class="num">93.76 s</text>
+<path d="M553.00 317.00L664.93 317.00" class="track ast"/>
+<g class="dot ast" transform="translate(664.93 317.00) scale(0.9)"><path d="M0 -7.8 7.4 6 -7.4 6Z"/></g>
+</svg>
