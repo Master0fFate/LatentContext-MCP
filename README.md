@@ -467,6 +467,8 @@ Diagnostics go to `server.log` in the data directory. After the MCP handshake, r
 
 ## Development
 
+After a pull request merges into `main`, [GitHub Actions](.github/workflows/merged-branch.yml) deletes its source branch in this repository. It keeps protected branches, branches used by other open pull requests, and branches with newer commits. Fork branches stay untouched.
+
 Use Bun 1.5.0 for development. The lockfile pins the dependencies. From the repository root, run
 
 ```sh
