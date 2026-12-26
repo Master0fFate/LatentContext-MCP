@@ -19,6 +19,12 @@
 [Configuration](#configuration) ·
 [Development](#development)
 
+<a href="https://master0ffate.github.io/LatentContext-MCP/#watch">
+  <img src="media/latentcontext-v4.2.5.webp" width="720" alt="Watch the LatentContext v4.2.5 demo and benchmarks in 65 seconds">
+</a>
+
+[Watch in your browser](https://master0ffate.github.io/LatentContext-MCP/#watch) · [Download MP4 (18.8 MB)](https://github.com/Master0fFate/LatentContext-MCP/releases/download/v4.2.5/LatentContext.mp4)
+
 </div>
 
 ---
