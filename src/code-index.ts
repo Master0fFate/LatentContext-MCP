@@ -6,7 +6,7 @@ import { dirname, join, sep } from "node:path";
 import { deserialize, serialize } from "node:v8";
 import { extensionConfig, REF_KINDS, SYMBOL_KINDS, type LanguageId, type RefKind, type SymbolKind } from "./code-languages.js";
 import type { RefTuple, SymbolTuple } from "./code-parser.js";
-import { parseInWorkers, priorityPaths, scanInWorker } from "./code-pool.js";
+import { parseInWorkers, priorityPaths, scanInWorker, type PriorityFiles } from "./code-pool.js";
 import { IGNORED_DIRS, isPathIgnored, MAX_FILE_BYTES, scanTree, validProjectPath, type ScanEntry } from "./code-scan.js";
 import { parseFiles, type IndexedSource, type ParseItem } from "./code-worker.js";
 import { log } from "./logger.js";
@@ -61,6 +61,7 @@ const SAVE_DELAY_MS = 1_500;
 const RECURSIVE_WATCH = process.platform === "win32" || process.platform === "darwin";
 
 export function splitWords(identifier: string): string[] {
+    if (/^[a-z0-9]+$/.test(identifier)) return [identifier];
     const words = identifier
         .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
         .replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2")
@@ -214,14 +215,14 @@ export class CodeIndex {
         const priority = this.priority;
         if (priority && changed.length >= PRIORITY_THRESHOLD) {
             this.watch(dirs);
-            const first = await priorityPaths(this.root, changed.map(f => f.path), priority.names);
+            const reuse = await priorityPaths(this.root, changed, priority.names);
             if (this.closed) return;
             // Reserve the first worker(s) for hits and keep the rest busy.
             await Promise.all([
-                this.parse(changed.filter(f => first.has(f.path)), true).then(() => {
+                this.parse(changed.filter(f => reuse.first.has(f.path)), reuse).then(() => {
                     if (this.watching && !this.closed) priority.publish();
                 }),
-                this.parse(changed.filter(f => !first.has(f.path)), true),
+                this.parse(changed.filter(f => !reuse.first.has(f.path)), reuse),
             ]);
             this.priority = undefined;
             if (this.closed) return;
@@ -267,9 +268,9 @@ export class CodeIndex {
         if (!this.closed && (changed.length > 0 || removed > 0)) this.scheduleSave();
     }
 
-    private async parse(entries: readonly ScanEntry[], inPool = false): Promise<void> {
+    private async parse(entries: readonly ScanEntry[], reuse?: PriorityFiles): Promise<void> {
         if (entries.length === 0) return;
-        const items: ParseItem[] = entries.map(({path, size}) => ({path, size}));
+        const items: ParseItem[] = entries.map(({path, size}) => ({path, size, offset: reuse?.offsets.get(path)}));
         const stats = new Map(entries.map((entry) => [entry.path, entry]));
         const ingest = (item: ParseItem, parsed: IndexedSource | null): void => {
             const entry = stats.get(item.path)!;
@@ -279,11 +280,11 @@ export class CodeIndex {
                 this.skipped.set(item.path, entry);
             }
         };
-        if (!inPool && items.length <= INLINE_PARSE_LIMIT) {
+        if (!reuse && items.length <= INLINE_PARSE_LIMIT) {
             const results = await parseFiles(this.root, items);
             for (let i = 0; i < items.length; i++) ingest(items[i], results[i]);
         } else {
-            await parseInWorkers(this.root, items, ingest);
+            await parseInWorkers(this.root, items, ingest, reuse?.bytes);
         }
     }
 

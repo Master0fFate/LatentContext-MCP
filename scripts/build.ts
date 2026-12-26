@@ -1,3 +1,4 @@
+import { buildParser } from "./parsers.js";
 import { join, resolve } from "node:path";
 import { readFileSync, readdirSync } from "node:fs";
 
@@ -9,13 +10,18 @@ if (!files.includes("onnxruntime_binding.node")) throw Error("Missing CPU runtim
 const imports = files.map((name, i) =>
     `import file${i} from ${JSON.stringify(join(bin, name))} with {type:"file"};`).join("\n");
 const assets = files.map((name, i) => `[${JSON.stringify(name)}, file${i}]`).join(",");
+const native = Bun.argv.includes("--wasm-only") ? null : await buildParser();
 await Bun.build({
     target: "bun",
     entrypoints: ["src/index.ts", "src/code-worker.ts"],
     compile: { outfile: "dist/latentcontext", autoloadDotenv: false, autoloadBunfig: false },
     plugins: [{
-        name: "embed-ort",
+        name: "embed-runtimes",
         setup(build) {
+            if (native) build.onLoad({filter: /[/\\]parser-asset\.ts$/}, () => ({
+                contents: `import parserAsset from ${JSON.stringify(native)} with { type: "file" }; export { parserAsset };`,
+                loader: "js",
+            }));
             build.onLoad({filter: /onnxruntime-node[/\\]dist[/\\]binding\.js$/}, ({path}) => {
                 const js = readFileSync(path, "utf8");
                 const code = js.replace(/require\(`[^\n]+onnxruntime_binding\.node`\)/, `loadBinding([${assets}])`);

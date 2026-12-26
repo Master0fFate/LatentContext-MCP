@@ -6,7 +6,7 @@ import { join } from "node:path";
 // A platform loader needs the shared libraries next to the Node-API addon.
 // Publish a complete, private directory atomically so concurrent MCP hosts
 // never try to load a partly written DLL. Never load from the indexed repo.
-export function loadBinding(files: [string, string][]) {
+export function installRuntime(files: [string, string][]) {
     const bytes = files.map(([name, path]) => ({ name, data: readFileSync(path) }));
     const hash = createHash("sha256");
     for (const { name, data } of bytes) hash.update(name).update(data);
@@ -27,5 +27,9 @@ export function loadBinding(files: [string, string][]) {
         const path = join(dir, name);
         if (!readFileSync(path).equals(data)) throw Error("Invalid cached runtime file " + path);
     }
-    return require(join(dir, "onnxruntime_binding.node"));
+    return dir;
+}
+
+export function loadBinding(files: [string, string][]) {
+    return require(join(installRuntime(files), "onnxruntime_binding.node"));
 }

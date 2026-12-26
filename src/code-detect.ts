@@ -54,7 +54,7 @@ function syntax(s: string, hint?: LanguageId): LanguageId | undefined {
         return scriptLanguage(s, hint);
     }
     if (/^[ \t]*(?:defmodule|defprotocol|defimpl)\s+\S+.*\bdo\b|^[ \t]*defp?\s+\w+[!?]?[^\n]*\bdo\b/m.test(s)) return "elixir";
-    if (/^[ \t]*(?:(?:async\s+)?def\s+\w+\s*(?:\[[^\]]+\])?\s*\([^)]*\)\s*(?:->[^:\n]+)?\s*:|class\s+\w+(?:\([^)]*\))?\s*:|from\s+[\w.]+\s+import\s+|import[ \t]+\w+(?:[ \t]+as[ \t]+\w+)?[ \t]*\r?$|__\w+__\s*=\s*["'])/m.test(s)) return "python";
+    if (/^[ \t]*(?:(?:async\s+)?def\s+[_\p{ID_Start}][_\p{ID_Continue}]*\s*(?:\[[^\]]+\])?\s*\([^)]*\)\s*(?:->[^:\n]+)?\s*:|class\s+[_\p{ID_Start}][_\p{ID_Continue}]*(?:\([^)]*\))?\s*:|from\s+[\w.]+\s+import\s+|import[ \t]+\w+(?:[ \t]+as[ \t]+\w+)?[ \t]*\r?$|__\w+__\s*=\s*["'])/mu.test(s)) return "python";
     if (/^[ \t]*(?:(?:pub|export|extern|inline)\s+)*fn\s+\w+\s*\([^)]*\)\s*[\w!?*[\]]+.*\{|@import\s*\("/m.test(s)) return "zig";
     if (/^[ \t]*(?:pub(?:\([^)]*\))?\s+)?(?:(?:async|unsafe|const)\s+)*(?:fn\s+\w+|impl[< ]|use\s+\w+::)|^[ \t]*let\s+mut\s+/m.test(s)) return "rust";
     if (/^[ \t]*func\s+(?:\([^)]*\)\s*)?\w+\s*[\[(]/m.test(s) || (/^package\s+\w+\s*$/m.test(s) && /^import\s+[("]/m.test(s))) return "go";

@@ -8,7 +8,8 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { detectLanguage } from "../src/code-detect.js";
 import { CodeIndex } from "../src/code-index.js";
-import { shutdownPool } from "../src/code-pool.js";
+import { parseFiles } from "../src/code-worker.js";
+import { priorityPaths, shutdownPool } from "../src/code-pool.js";
 
 test("language hints use the interpreter, comments and syntax, never a command argument", () => {
     for (const [path, source, expected] of [
@@ -19,6 +20,8 @@ test("language hints use the interpreter, comments and syntax, never a command a
         ["run", "# -*- mode: python; coding: utf-8 -*-", "python"],
         ["run", "// vim: set ft=rust :", "rust"],
         ["run.py", "pub fn launch() {}", "rust"],
+        ["run", "def café(): pass", "python"],
+        ["run", "class 测试:\n    pass", "python"],
         ["run.rs", "def launch(x: int) -> int:\n    return x", "python"],
         ["run.lua", "export const launch = () => true;", "javascript"],
         ["run.cpp", "int main() { return 0; }", "cpp"],
@@ -199,6 +202,31 @@ test("a rescan watches directories that become visible after an ignore change", 
         assert.ok(!index.defsByName.has("original"));
     } finally {
         index.close();
+        shutdownPool();
+        await removeServerDirectory(dir);
+    }
+});
+
+test("priority bytes are reused only after a complete read of the scanned size", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "lc-read-"));
+    try {
+        const original = "def café(): pass\n";
+        writeFileSync(join(dir, "api"), original);
+        writeFileSync(join(dir, "resized"), "def recovered(): pass\n");
+        const entries = [
+            {path: "api", size: Buffer.byteLength(original)},
+            {path: "missing", size: 12},
+            {path: "resized", size: 2},
+        ];
+        const {first, bytes, offsets} = await priorityPaths(dir, entries, ["café"]);
+        assert.deepEqual(first, new Set(["api", "missing"]));
+        writeFileSync(join(dir, "api"), "def updated(): pass\n");
+        writeFileSync(join(dir, "missing"), "def created(): pass\n");
+        const items = entries.map(file => ({...file, offset: offsets.get(file.path)}));
+        const parsed = await parseFiles(dir, items, null, bytes);
+        assert.deepEqual(parsed.map(f => f?.symbols[0][0]), ["café", "created", "recovered"]);
+        assert.equal((await parseFiles(dir, items, null))[0]?.symbols[0][0], "updated");
+    } finally {
         shutdownPool();
         await removeServerDirectory(dir);
     }

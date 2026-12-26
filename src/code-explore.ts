@@ -310,6 +310,15 @@ export function bounded(text: string, budget: number): string {
     return truncateToTokenBudget(text, budget - 10).text + "\n… truncated";
 }
 
+// Parsing order varies between workers. Keep token and workspace order, then
+// put concrete implementations ahead of declarations within each result set.
+function compareDefinitions(a: CodeSymbol, b: CodeSymbol): number {
+    const x = a.file.path, y = b.file.path;
+    if (x === y) return a.start - b.start || a.end - b.end;
+    const declaration = /\.d\.[cm]?ts$/i;
+    return Number(declaration.test(x)) - Number(declaration.test(y)) || (x < y ? -1 : 1);
+}
+
 export function exactMatches(indexes: readonly CodeIndex[], query: string): CodeSymbol[] | undefined {
     const names = query.trim().split(/[\s,]+/);
     const matches = new Set<CodeSymbol>();
@@ -319,11 +328,11 @@ export function exactMatches(indexes: readonly CodeIndex[], query: string): Code
         const owner = parts.at(-1);
         let found = false;
         for (const index of indexes) {
-            for (const symbol of index.defsByName.get(name) ?? []) {
-                if (owner && owner !== symbol.owner) continue;
-                matches.add(symbol);
-                found = true;
-            }
+            const defs = index.defsByName.get(name);
+            if (!defs) continue;
+            const local = [...defs].filter(symbol => !owner || owner === symbol.owner);
+            if (local.length) found = true;
+            for (const symbol of local.sort(compareDefinitions)) matches.add(symbol);
         }
         if (!found) return;
     }

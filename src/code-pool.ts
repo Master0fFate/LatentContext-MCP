@@ -1,3 +1,5 @@
+import { log } from "./logger.js";
+import { parserPath } from "./code-native.js";
 import { availableParallelism } from "node:os";
 import { extname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -16,12 +18,18 @@ interface Slot {
 
 const WORKER_URL = extname(fileURLToPath(import.meta.url)) === ".ts"
     ? new URL("./code-worker.ts", import.meta.url) : "./code-worker.js";
-const POOL_SIZE = Math.max(1, Math.min(availableParallelism() - 1, 8));
+// Keep a core for the host, graph ingestion and stdio on larger machines.
+// Two-core runners can still overlap the first hit with background parsing.
+const cores = availableParallelism();
+const POOL_SIZE = cores <= 2 ? Math.max(1, cores) : Math.min(cores - 1, 8);
 const PARSE_CHUNK = 128;
+const TARGET_BATCH_BYTES = 512 * 1024;
+const MAX_REUSE_BYTES = 32 * 1024 * 1024;
 const IDLE_MS = 30_000;
 
 const slots: Slot[] = [];
 const waiting: Array<{ resolve: (slot: Slot) => void; reject: (error: Error) => void }> = [];
+let native: boolean | undefined;
 let idleTimer: NodeJS.Timeout | null = null;
 
 function retire(slot: Slot, error: Error): void {
@@ -35,7 +43,11 @@ function retire(slot: Slot, error: Error): void {
 function spawn(): Slot {
     const slot: Slot = { worker: new Worker(WORKER_URL), busy: true, alive: true, pending: null };
     slot.worker.unref();
-    slot.worker.on("message", (message: { result?: unknown; error?: string }) => {
+    slot.worker.on("message", (message: { result?: unknown; error?: string; native?: boolean }) => {
+        if (message.native !== undefined && message.native !== native) {
+            native = message.native;
+            log("debug", "Code parser: " + (native ? "native" : "wasm"));
+        }
         const pending = slot.pending;
         slot.pending = null;
         if (message.error !== undefined) pending?.reject(new Error(message.error));
@@ -90,19 +102,42 @@ export function scanInWorker(root: string, maxFiles: number, candidates?: { scop
     return run<ScanResult>({ kind: "scan", root, maxFiles, candidates });
 }
 
-export async function priorityPaths(root: string, paths: string[], names: string[]): Promise<Set<string>> {
-    const size = Math.ceil(paths.length / POOL_SIZE);
+export interface PriorityFiles {
+    first: Set<string>;
+    offsets: Map<string, number>;
+    bytes: SharedArrayBuffer;
+}
+
+// Only the first cold scan gets this bounded read-through buffer. Each worker
+// owns disjoint slots, with a one-byte ready flag. Missing, resized and excess
+// files take the normal read path. Watcher updates never reuse these bytes.
+export async function priorityPaths(root: string, entries: readonly ParseItem[], names: string[]): Promise<PriorityFiles> {
+    let used = 0;
+    const offsets = new Map<string, number>();
+    const files = entries.map(({path, size}) => {
+        if (used + 1 + size > MAX_REUSE_BYTES) return {path, size};
+        const offset = used;
+        offsets.set(path, offset);
+        used += 1 + size;
+        return {path, size, offset};
+    });
+    const bytes = new SharedArrayBuffer(used);
+    const size = Math.ceil(files.length / POOL_SIZE);
     const jobs: Promise<string[]>[] = [];
-    for (let i = 0; i < paths.length; i += size) {
-        jobs.push(run<string[]>({kind: "priority", root, paths: paths.slice(i, i + size), names}));
+    for (let i = 0; i < files.length; i += size) {
+        jobs.push(run<string[]>({kind: "priority", root, files: files.slice(i, i + size), names, bytes}));
     }
-    return new Set((await Promise.all(jobs)).flat());
+    // Let run() post the reads before installing the embedded parser.
+    await Promise.resolve();
+    parserPath();
+    return {first: new Set((await Promise.all(jobs)).flat()), offsets, bytes};
 }
 
 export async function parseInWorkers(
     root: string,
     files: readonly ParseItem[],
-    onParsed: (item: ParseItem, parsed: IndexedSource | null) => void
+    onParsed: (item: ParseItem, parsed: IndexedSource | null) => void,
+    bytes?: SharedArrayBuffer,
 ): Promise<void> {
     const chunks: ParseItem[][] = [];
     // Keep rare grammars on fewer workers. Spread the biggest files across
@@ -115,7 +150,8 @@ export async function parseInWorkers(
     }
     for (const group of groups.values()) {
         group.sort((a, b) => b.size - a.size);
-        const count = Math.ceil(group.length / PARSE_CHUNK);
+        const total = group.reduce((sum, file) => sum + file.size, 0);
+        const count = Math.min(group.length, Math.ceil(Math.max(group.length / PARSE_CHUNK, total / TARGET_BATCH_BYTES)));
         const start = chunks.length;
         for (let i = 0; i < count; i++) chunks.push([]);
         for (let i = 0; i < group.length; i++) chunks[start + i % count].push(group[i]);
@@ -127,7 +163,7 @@ export async function parseInWorkers(
     async function drain(): Promise<void> {
         while (next < chunks.length) {
             const chunk = chunks[next++];
-            const results = await run<Array<IndexedSource | null>>({ kind: "parse", root, files: chunk });
+            const results = await run<Array<IndexedSource | null>>({ kind: "parse", root, files: chunk, library: parserPath(), bytes });
             for (let i = 0; i < chunk.length; i++) onParsed(chunk[i], results[i]);
         }
     }

@@ -37,11 +37,13 @@ jobs:
       - name: Test the compiled MCP server
         run: |
           export LC_BINARY=$(bun -e 'console.log(require("node:path").resolve("dist/latentcontext"+(process.platform==="win32"?".exe":"")))')
+          export LC_REQUIRE_NATIVE=1
           if [[ "$GITHUB_EVENT_NAME" == push ]]; then
             export LC_MODEL=$(bun -e 'console.log(require("node:path").resolve("dist/qa-model"))')
             bun scripts/qa-model.ts "$LC_MODEL"
           fi
           bun run test
+          LATENTCONTEXT_WASM_ONLY=1 bun test tests/package-smoke.test.ts --timeout 45000
       - if: matrix.os == 'ubuntu-latest'
         run: bun audit
       - if: startsWith(github.ref, 'refs/tags/')
@@ -51,9 +53,9 @@ jobs:
           cp LICENSE ONNXRUNTIME-LICENSE.txt dist/
           cd dist
           if [[ "$RUNNER_OS" == Windows ]]; then
-            7z a -tzip "../latentcontext-${GITHUB_REF_NAME}-windows-x64.zip" latentcontext.exe LICENSE ONNXRUNTIME-LICENSE.txt
+            7z a -tzip "../latentcontext-${GITHUB_REF_NAME}-windows-x64.zip" latentcontext.exe LICENSE ONNXRUNTIME-LICENSE.txt TREE-SITTER-LICENSES.txt
           else
-            tar -czf "../latentcontext-${GITHUB_REF_NAME}-${{ matrix.target }}.tar.gz" latentcontext LICENSE ONNXRUNTIME-LICENSE.txt
+            tar -czf "../latentcontext-${GITHUB_REF_NAME}-${{ matrix.target }}.tar.gz" latentcontext LICENSE ONNXRUNTIME-LICENSE.txt TREE-SITTER-LICENSES.txt
           fi
       - if: startsWith(github.ref, 'refs/tags/')
         uses: actions/upload-artifact@v6

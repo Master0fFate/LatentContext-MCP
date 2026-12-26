@@ -27,6 +27,7 @@ test("isolated executable indexes workers, tracks edits and runs a review over s
         }));
         const transport = new StdioClientTransport({ command: binary, cwd: dir, env: {
             LATENTCONTEXT_CODE_ROOT: dir, LATENTCONTEXT_DATA_DIR: dataDir,
+            LATENTCONTEXT_WASM_ONLY: process.env.LATENTCONTEXT_WASM_ONLY ?? "0",
             LATENTCONTEXT_CONFIG: join(dir, "config.json"), LATENTCONTEXT_HIDE_CONSOLE: "0",
         }, stderr: "pipe" });
         await client.connect(transport, { timeout: 10000 });
@@ -41,6 +42,9 @@ test("isolated executable indexes workers, tracks edits and runs a review over s
         assert.match(callers.text, /checkout checkout.ts:1/);
         assert.doesNotMatch(callers.text, /private.ts/);
         assert.equal(callers.data.indexedFiles, 162);
+        const log = readFileSync(join(dataDir, "server.log"), "utf8");
+        if (process.env.LATENTCONTEXT_WASM_ONLY === "1") assert.match(log, /Code parser: wasm/);
+        else if (process.env.LC_REQUIRE_NATIVE === "1") assert.match(log, /Code parser: native/);
         const batch = await call("code_explore", { query: "invoice1 computeTax", mode: "lookup" });
         assert.match(batch.text, /invoice1 1.py:1/);
         assert.match(batch.text, /computeTax rates.ts:1/);

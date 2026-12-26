@@ -1,0 +1,72 @@
+name: Graph and cold lookup benchmarks
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    name: Compare on ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: linux-x64
+          - os: windows-latest
+            target: windows-x64
+          - os: macos-latest
+            target: macos-arm64
+    defaults:
+      run:
+        shell: bash
+    env:
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Build and verify the current executable
+        run: |
+          bun install --ignore-scripts --frozen-lockfile
+          bun run build
+          LC_REQUIRE_NATIVE=1 bun test tests/navigation.test.ts --timeout 45000
+          bun -e 'const os = require("node:os"); console.log(os.release(), os.cpus()[0].model, os.availableParallelism(), os.totalmem())'
+      - name: Fetch and verify published baselines
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for version in 4.2.2 4.2.3; do
+            dest="dist/$version"
+            file="latentcontext-v$version-$TARGET"
+            if [[ "$RUNNER_OS" == Windows ]]; then file+=".zip"; else file+=".tar.gz"; fi
+            gh release download "v$version" --pattern "$file" --pattern SHA256SUMS --dir "$dest"
+            (
+              cd "$dest"
+              python -c 'import hashlib,sys; f=sys.argv[1]; sha=hashlib.file_digest(open(f,"rb"),"sha256").hexdigest(); assert sha+"  "+f in open("SHA256SUMS").read().splitlines()' "$file"
+              if [[ "$RUNNER_OS" == Windows ]]; then 7z x "$file"; else tar -xzf "$file"; fi
+            )
+          done
+      - name: Rotate builds and verify every graph
+        run: |
+          exe=latentcontext
+          if [[ "$RUNNER_OS" == Windows ]]; then exe+=".exe"; fi
+          python benchmarks/coding/graph.py --root dist/repos --fetch --require-native \
+            --output "dist/$TARGET.jsonl" "dist/4.2.2/$exe" "dist/4.2.3/$exe" "dist/$exe"
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: graph-${{ matrix.target }}
+          path: dist/${{ matrix.target }}.jsonl
+          if-no-files-found: warn
+          retention-days: 10

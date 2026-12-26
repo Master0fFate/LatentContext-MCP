@@ -1,3 +1,4 @@
+import type { Capture, NativeBatch } from "./code-native.js";
 import runtime from "@vscode/tree-sitter-wasm/wasm/tree-sitter.wasm" with { type: "file" };
 import treeSitter from "@vscode/tree-sitter-wasm";
 import type { Language, Node, Parser as TreeSitterParser, Query } from "@vscode/tree-sitter-wasm";
@@ -89,31 +90,40 @@ function signatureAt(source: string, index: number): string {
     return line.length > MAX_SIGNATURE_LENGTH ? `${line.slice(0, MAX_SIGNATURE_LENGTH)}…` : line;
 }
 
-function collect(query: Query, root: Node, source: string): { definitions: Map<number, Definition>; references: Map<number, Reference> } {
+function* wasmMatches(query: Query, root: Node): Iterable<Capture[]> {
+    for (const match of query.matches(root)) {
+        yield match.captures.map(({ name, node }) => ({
+            name, startIndex: node.startIndex, endIndex: node.endIndex,
+            startRow: node.startPosition.row, endRow: endRow(node),
+        }));
+    }
+}
+
+function collect(matches: Iterable<Capture[]>, source: string): { definitions: Map<number, Definition>; references: Map<number, Reference> } {
     const definitions = new Map<number, Definition>();
     const references = new Map<number, Reference>();
 
-    for (const match of query.matches(root)) {
-        let nameNode: Node | null = null;
-        let ownerNode: Node | null = null;
-        let defNode: Node | null = null;
+    for (const match of matches) {
+        let nameNode: Capture | null = null;
+        let ownerNode: Capture | null = null;
+        let defNode: Capture | null = null;
         let defKind: SymbolKind | null = null;
 
-        for (const capture of match.captures) {
+        for (const capture of match) {
             const captureName = capture.name;
-            if (captureName === "name") nameNode = capture.node;
-            else if (captureName === "owner") ownerNode = capture.node;
+            if (captureName === "name") nameNode = capture;
+            else if (captureName === "owner") ownerNode = capture;
             else if (captureName.startsWith("def.")) {
-                defNode = capture.node;
+                defNode = capture;
                 defKind = captureName.slice(4) as SymbolKind;
             } else if (captureName.startsWith("ref.")) {
                 const kind = captureName.slice(4) as RefKind;
-                const node = capture.node;
+                const node = capture;
                 const existing = references.get(node.startIndex);
                 if (existing && REF_KIND_INDEX.get(existing.kind)! >= REF_KIND_INDEX.get(kind)!) continue;
                 const name = source.slice(node.startIndex, node.endIndex);
                 if (name.length > 0 && name.length <= MAX_NAME_LENGTH) {
-                    references.set(node.startIndex, { name, kind, index: node.startIndex, row: node.startPosition.row });
+                    references.set(node.startIndex, { name, kind, index: node.startIndex, row: node.startRow });
                 }
             }
         }
@@ -134,8 +144,8 @@ function collect(query: Query, root: Node, source: string): { definitions: Map<n
             owner: owner || existing?.owner || "",
             startIndex: defNode.startIndex,
             endIndex: defNode.endIndex,
-            startRow: defNode.startPosition.row,
-            endRow: endRow(defNode),
+            startRow: defNode.startRow,
+            endRow: defNode.endRow,
         });
     }
 
@@ -209,13 +219,19 @@ async function withTree<T>(lang: LanguageId, source: string, read: (root: Node, 
 }
 
 function symbolsOf(source: string, root: Node, query: Query): ParsedFile {
-    const { definitions, references } = collect(query, root, source);
+    const { definitions, references } = collect(wasmMatches(query, root), source);
     return build(source, definitions, references);
 }
 
 // A clean tree confirms a filename hint without a second pass over normal source.
 // Keep partial symbols for incomplete edits when no better grammar is available.
-export function probeSource(lang: LanguageId, source: string, partial = true): Promise<{ parsed: ParsedFile; valid: boolean } | null> {
+export async function probeSource(lang: LanguageId, source: string, partial = true, batch?: NativeBatch): Promise<{ parsed: ParsedFile; valid: boolean } | null> {
+    if (!source.length) return { valid: true, parsed: EMPTY };
+    const native = batch?.parse(lang, source, partial);
+    if (native) {
+        const { definitions, references } = collect(native.matches, source);
+        return {valid: native.valid, parsed: build(source, definitions, references)};
+    }
     return withTree(lang, source, (root, query) => ({
         valid: !root.hasError,
         parsed: partial || !root.hasError ? symbolsOf(source, root, query) : EMPTY,

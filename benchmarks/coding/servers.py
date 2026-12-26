@@ -17,6 +17,8 @@ class Server:
         env = dict(
             os.environ,
             HOME=temp,
+            USERPROFILE=temp,
+            LATENTCONTEXT_HIDE_CONSOLE="0",
             LATENTCONTEXT_CODE_ROOT=str(root),
             LATENTCONTEXT_DATA_DIR=temp,
             LATENTCONTEXT_CODE_ONLY=str(int(code_only)),
@@ -32,6 +34,7 @@ class Server:
             cwd=root,
             env=env,
             text=True,
+            encoding="utf-8",
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
         )

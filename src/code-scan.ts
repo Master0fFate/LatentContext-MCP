@@ -151,6 +151,7 @@ export function isPathIgnored(root: string, path: string): boolean {
 export function scanTree(root: string, start = "", maxFiles = Number.POSITIVE_INFINITY): ScanResult {
     const files: ScanEntry[] = [];
     const dirs: string[] = [];
+    if (start && !validProjectPath(start)) return {files, dirs};
     const parent = start.includes("/") ? start.slice(0, start.lastIndexOf("/")) : "";
     const stack: Array<{ dir: string; chain: RuleSet[] }> = [{ dir: start, chain: start ? ruleChainFor(root, parent) : [] }];
 
@@ -175,7 +176,8 @@ export function scanTree(root: string, start = "", maxFiles = Number.POSITIVE_IN
             if (files.length >= maxFiles) break;
             const name = entry.name;
             const path = dir ? `${dir}/${name}` : name;
-            if (!validProjectPath(path)) continue;
+            // Every ancestor was validated when it entered the stack.
+            if (!validProjectPath(name)) continue;
             if (entry.isDirectory()) {
                 if (!IGNORED_DIRS.has(name) && !isIgnored(chain, path, true)) stack.push({ dir: path, chain });
             } else if (entry.isFile() && !isIgnored(chain, path, false)) {
