@@ -1,0 +1,64 @@
+name: Delete merged PR branch
+
+on:
+  pull_request:
+    branches: [main]
+    types: [closed]
+
+permissions: {}
+
+jobs:
+  cleanup:
+    if: >-
+      github.event.pull_request.merged == true &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.head.ref != 'main' &&
+      github.event.pull_request.head.ref != github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: write
+      pull-requests: read
+    steps:
+      # No checkout or execution of PR code. Pass the branch as data, never shell source.
+      - name: Remove the source branch only if it still points at the merged commit
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+          MERGED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          ref="refs/heads/$BRANCH"
+          git check-ref-format "$ref"
+          [[ "$MERGED_HEAD" =~ ^[0-9a-f]{40}$ ]]
+          repo="repos/$GITHUB_REPOSITORY"
+          default=$(gh api "$repo" --jq .default_branch)
+          if [[ "$BRANCH" == main || "$BRANCH" == "$default" ]]; then exit 0; fi
+
+          # A user or the native GitHub setting may already have removed it.
+          git init -q
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git config credential.helper '!gh auth git-credential'
+          current=$(git ls-remote --refs origin "$ref" | cut -f1)
+          if [[ "$current" != "$MERGED_HEAD" ]]; then
+            echo "Branch already removed or updated. Skipping."
+            exit 0
+          fi
+
+          encoded=$(jq -rn --arg name "$BRANCH" '$name | @uri')
+          protected=$(gh api "$repo/branches/$encoded" --jq .protected)
+          if [[ "$protected" != false ]]; then
+            echo "Keeping protected branch."
+            exit 0
+          fi
+          for filter in "head=$GITHUB_REPOSITORY_OWNER:$BRANCH" "base=$BRANCH"; do
+            count=$(gh api --method GET "$repo/pulls" -f state=open -f "$filter" --jq length)
+            if [[ "$count" != 0 ]]; then
+              echo "Another open PR uses this branch. Skipping."
+              exit 0
+            fi
+          done
+
+          # The lease also rejects a push that races the checks above.
+          git push --force-with-lease="$ref:$MERGED_HEAD" origin ":$ref"
