@@ -83,6 +83,7 @@ export async function getCodeIndexes(roots: readonly string[], exactQuery?: stri
         }
         return index;
     });
+    if (selected.every(index => index.current)) return selected;
     if (exactQuery && exactQuery.length <= 512) {
         const tokens = exactQuery.trim().split(/[\s,]+/);
         const names = [...new Set(tokens.map(s => s.split(/\.|::|#|->/).at(-1)!))];

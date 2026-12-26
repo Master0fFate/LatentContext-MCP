@@ -143,3 +143,22 @@ test("a same-size rewrite with preserved mtime invalidates a snapshot when ctime
         assert.ok(!updated.defsByName.has("first"));
         assert.ok(updated.defsByName.has("later"));
     }));
+
+test("exact lookup caps duplicates consistently before and after restart", () =>
+    fixture(async (dir, open) => {
+        for (let n = 62; n >= 0; n--) {
+            writeFileSync(join(dir, `file-${String(n).padStart(2, "0")}.ts`), "export function repeated() { return 0 }\n");
+        }
+        for (let round = 0; round < 2; round++) {
+            const index = await open();
+            const lookup = (query: string, maxFiles = 64) =>
+                explore([index], query, {mode: "lookup", maxFiles, tokenBudget: 4096});
+            const result = lookup("repeated");
+            assert.equal(result.symbols.length, 60);
+            assert.equal(result.symbols[0].file, "file-00.ts");
+            assert.equal(result.symbols[59].file, "file-59.ts");
+            assert.match(result.text, /\+3 other matches/);
+            assert.deepEqual(result, lookup("repeated, repeated"));
+            assert.match(lookup("repeated", 2).text, /\+61 other matches/);
+        }
+    }));

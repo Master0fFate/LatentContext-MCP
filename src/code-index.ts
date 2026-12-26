@@ -134,6 +134,10 @@ export class CodeIndex {
         }
     }
 
+    get current(): boolean {
+        return this.watching && !this.refreshing && !this.rescan && this.dirty.size === 0;
+    }
+
     get building(): boolean {
         return this.priority !== undefined;
     }

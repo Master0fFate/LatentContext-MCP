@@ -199,6 +199,7 @@ function score(indexes: readonly CodeIndex[], terms: QueryTerms): Map<CodeSymbol
 }
 
 function findPath(from: CodeSymbol, targets: ReadonlySet<CodeSymbol>): CodeSymbol[] | null {
+    if (!targets.size) return null;
     const parents = new Map<CodeSymbol, CodeSymbol | null>([[from, null]]);
     let frontier = [from];
     for (let depth = 0; depth < PATH_SEARCH_DEPTH && frontier.length > 0 && parents.size < PATH_SEARCH_VISITS; depth++) {
@@ -334,6 +335,11 @@ function compareDefinitions(a: CodeSymbol, b: CodeSymbol): number {
 }
 
 export function exactMatches(indexes: readonly CodeIndex[], query: string): CodeSymbol[] | undefined {
+    if (indexes.length === 1 && !/[\s,.#]|::|->/.test(query)) {
+        const defs = indexes[0].defsByName.get(query);
+        if (!defs) return;
+        return defs.size === 1 ? [...defs] : [...defs].sort(compareDefinitions);
+    }
     const names = query.trim().split(/[\s,]+/);
     const matches = new Set<CodeSymbol>();
     for (const token of names) {
@@ -419,18 +425,26 @@ export function explore(indexes: readonly CodeIndex[], query: string, options: E
         return {...editView(indexes, query, options, display), indexedFiles, indexedSymbols};
     }
     if (options.contains || options.scope) throw Error("'contains' and 'scope' require mode 'edit'.");
-    const terms = parseQuery(query);
     const exact = exactMatches(indexes, query);
-    const scores = exact ? new Map(exact.map(symbol => [symbol, 1])) : score(indexes, terms);
-    const ranked = [...scores].sort((a, b) => b[1] - a[1]);
-    const cutoff = ranked.length > 0 ? ranked[0][1] * 0.2 : 0;
-    const seeds = ranked.filter(([, value]) => value >= cutoff).slice(0, MAX_CANDIDATES).map(([symbol]) => symbol);
-
-    if (seeds.length === 0) {
-        const similar = suggestions(indexes, terms);
-        const text = [header, `No symbols match "${query}".`, similar.length > 0 ? `Similar names: ${similar.join(", ")}` : ""]
-            .filter(Boolean).join("\n");
-        return { text: bounded(text, options.tokenBudget), symbols: [], indexedFiles, indexedSymbols };
+    let seeds: CodeSymbol[];
+    let matchCount: number;
+    if (exact) {
+        // Exact hits already have stable ordering and equal weight. Avoid the
+        // fuzzy tokenizer, scoring map and a second sort on this common path.
+        seeds = exact.slice(0, MAX_CANDIDATES);
+        matchCount = exact.length;
+    } else {
+        const terms = parseQuery(query);
+        const ranked = [...score(indexes, terms)].sort((a, b) => b[1] - a[1]);
+        if (ranked.length === 0) {
+            const similar = suggestions(indexes, terms);
+            const text = [header, `No symbols match "${query}".`, similar.length > 0 ? `Similar names: ${similar.join(", ")}` : ""]
+                .filter(Boolean).join("\n");
+            return { text: bounded(text, options.tokenBudget), symbols: [], indexedFiles, indexedSymbols };
+        }
+        const cutoff = ranked[0][1] * 0.2;
+        seeds = ranked.slice(0, MAX_CANDIDATES).filter(([, value]) => value >= cutoff).map(([symbol]) => symbol);
+        matchCount = ranked.length;
     }
 
     if (options.mode === "lookup" || options.mode === "callers") {
@@ -452,7 +466,7 @@ export function explore(indexes: readonly CodeIndex[], query: string, options: E
                 if (calls.length > 40) lines.push(`+${calls.length - 40} calls`);
             }
         }
-        const omitted = ranked.length - symbols.length;
+        const omitted = matchCount - symbols.length;
         if (omitted) lines.push(`+${omitted} other matches`);
         return { text: bounded(lines.join("\n"), options.tokenBudget), symbols, indexedFiles, indexedSymbols };
     }

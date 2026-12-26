@@ -23,6 +23,9 @@ const WORKER_URL = extname(fileURLToPath(import.meta.url)) === ".ts"
 // Two-core runners can still overlap the first hit with background parsing.
 const cores = availableParallelism();
 const POOL_SIZE = cores <= 2 ? Math.max(1, cores) : Math.min(cores - 1, 8);
+// A direct native build can keep a third worker busy on a three-core
+// host. Larger hosts and priority lookups still leave room for the reply.
+const BULK_SIZE = Math.max(POOL_SIZE, Math.min(cores, 3));
 const PARSE_CHUNK = 128;
 const TARGET_BATCH_BYTES = 512 * 1024;
 const MAX_REUSE_BYTES = 32 * 1024 * 1024;
@@ -60,7 +63,7 @@ function spawn(): Slot {
     return slot;
 }
 
-function take(): Slot | Promise<Slot> {
+function take(limit: number): Slot | Promise<Slot> {
     if (idleTimer) {
         clearTimeout(idleTimer);
         idleTimer = null;
@@ -70,7 +73,7 @@ function take(): Slot | Promise<Slot> {
         idle.busy = true;
         return idle;
     }
-    if (slots.length < POOL_SIZE) return spawn();
+    if (slots.length < limit) return spawn();
     return new Promise((resolve, reject) => waiting.push({ resolve, reject }));
 }
 
@@ -87,10 +90,10 @@ function release(slot: Slot): void {
     }
 }
 
-async function run<T>(task: WorkerTask): Promise<T> {
+async function run<T>(task: WorkerTask, limit = POOL_SIZE): Promise<T> {
     // Send work to a free thread synchronously so the main thread can
     // restore an existing snapshot while that worker scans the filesystem.
-    const available = take();
+    const available = take(limit);
     const slot = available instanceof Promise ? await available : available;
     try {
         return await new Promise<T>((resolve, reject) => {
@@ -187,15 +190,16 @@ export async function parseInWorkers(
     chunks.sort((a, b) => b[0].size - a[0].size);
     // Bound the queue so closing a server during warmup doesn't restart
     // retired workers or block a separate text request behind the entire tree.
+    const limit = parser && !bytes ? BULK_SIZE : POOL_SIZE;
     let next = 0;
     async function drain(): Promise<void> {
         while (next < chunks.length) {
             const chunk = chunks[next++];
-            const results = await run<Array<IndexedSource | null>>({ kind: "parse", root, files: chunk, library: parser, bytes });
+            const results = await run<Array<IndexedSource | null>>({ kind: "parse", root, files: chunk, library: parser, bytes }, limit);
             for (let i = 0; i < chunk.length; i++) onParsed(chunk[i], results[i]);
         }
     }
-    await Promise.all(Array.from({ length: Math.min(POOL_SIZE, chunks.length) }, drain));
+    await Promise.all(Array.from({ length: Math.min(limit, chunks.length) }, drain));
 }
 
 export function shutdownPool(): void {
