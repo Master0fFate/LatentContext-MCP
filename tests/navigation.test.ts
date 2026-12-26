@@ -155,3 +155,28 @@ nativeTest("invalid detection resets parser state and wide results grow without 
         batch.close();
     }
 });
+
+nativeTest("streamed references preserve offsets, match order and grouped captures", async () => {
+    const batch = nativeBatch(parserLibrary);
+    assert.ok(batch);
+    try {
+        const source = "/* 🚀 */ import {read as fetch} from 'api'\r\n"
+            + "class Store { load(n: number) { return fetch(n) + this.count(n) } }\r\n"
+            + "function run(s: Store) { return s.load(1) }\r\n";
+        const original = batch.parse("typescript", source, true);
+        assert.ok(original);
+        const groups = [...original.matches];
+        const expected = groups.filter(g => g.length === 1 && g[0].name.startsWith("ref."));
+        const streamed: [string, number, number, number][] = [];
+        const result = batch.parse("typescript", source, true, (kind, start, end, row) => {
+            streamed.push([kind, start, end, row]);
+        });
+        assert.ok(result);
+        assert.deepEqual([...result.matches], groups.filter(group => !expected.includes(group)));
+        assert.ok(streamed.length > 0);
+        assert.deepEqual(streamed, expected.map(([c]) => [c.name.slice(4), c.startIndex, c.endIndex, c.startRow]));
+        assert.deepEqual(await probeSource("typescript", source, true, batch), await probeSource("typescript", source));
+    } finally {
+        batch.close();
+    }
+});

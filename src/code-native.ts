@@ -1,6 +1,6 @@
 import { dlopen, suffix, type Pointer } from "bun:ffi";
 import { join } from "node:path";
-import type { LanguageId } from "./code-languages.js";
+import type { LanguageId, RefKind } from "./code-languages.js";
 import { installRuntime } from "./native.js";
 import { parserAsset, parserKey } from "./parser-asset.js";
 
@@ -52,15 +52,24 @@ export interface Capture {
     endRow: number;
 }
 
-type Handle = {ptr: Pointer | bigint; names: string[]};
+type Handle = {ptr: Pointer | bigint; names: string[]; refs: (RefKind | undefined)[]};
+type ReferenceSink = (kind: RefKind, start: number, end: number, row: number) => void;
 
 // Each capture is encoded in five u32s. The low bit in the first word marks
 // the last capture of a match. Consume synchronously before reusing the buffer.
-function* matches(words: Uint32Array, length: number, names: string[]): Iterable<Capture[]> {
+function* matches(words: Uint32Array, length: number, handle: Handle, reference?: ReferenceSink): Iterable<Capture[]> {
     let group: Capture[] = [];
     for (let i = 1; i < length; i += 5) {
+        const capture = words[i] >>> 1;
+        const kind = handle.refs[capture];
+        // Most matches contain a single reference. Consume those offsets in
+        // place instead of allocating a capture and a one-element array.
+        if (kind && reference && (words[i] & 1) && !group.length) {
+            reference(kind, words[i+1], words[i+2], words[i+3]);
+            continue;
+        }
         group.push({
-            name: names[words[i] >>> 1],
+            name: handle.names[capture],
             startIndex: words[i+1], endIndex: words[i+2],
             startRow: words[i+3], endRow: words[i+4],
         });
@@ -83,10 +92,14 @@ class ParserBatch {
     private open(lang: LanguageId): Handle | null {
         const names = Buffer.alloc(1024);
         const ptr = this.api.lc_open(Buffer.from(lang + "\0"), names, names.length);
-        return ptr ? {ptr, names: names.toString().split("\0")} : null;
+        if (!ptr) return null;
+        // The table ends in a double NUL. Decode only the populated names.
+        const table = names.toString("utf8", 0, names.indexOf("\0\0")).split("\0");
+        const refs = table.map(name => name.startsWith("ref.") ? name.slice(4) as RefKind : undefined);
+        return {ptr, names: table, refs};
     }
 
-    parse(lang: LanguageId, source: string, partial: boolean) {
+    parse(lang: LanguageId, source: string, partial: boolean, reference?: ReferenceSink) {
         if (!this.handles.has(lang)) this.handles.set(lang, this.open(lang));
         const handle = this.handles.get(lang);
         if (!handle || !source.length) return;
@@ -100,7 +113,7 @@ class ParserBatch {
             used = read();
         }
         if (!used || used > this.out.length) return;
-        return {valid: !!this.out[0], matches: matches(this.out, used, handle.names)};
+        return {valid: !!this.out[0], matches: matches(this.out, used, handle, reference)};
     }
 
     close() {

@@ -23,8 +23,8 @@ const WORKER_URL = extname(fileURLToPath(import.meta.url)) === ".ts"
 // Two-core runners can still overlap the first hit with background parsing.
 const cores = availableParallelism();
 const POOL_SIZE = cores <= 2 ? Math.max(1, cores) : Math.min(cores - 1, 8);
-// A direct native build can keep a third worker busy on a three-core
-// host. Larger hosts and priority lookups still leave room for the reply.
+// On three-core hosts use the third worker for a direct native build or
+// after a priority lookup. Leave a core for the host on larger machines.
 const BULK_SIZE = Math.max(POOL_SIZE, Math.min(cores, 3));
 const PARSE_CHUNK = 128;
 const TARGET_BATCH_BYTES = 512 * 1024;
@@ -169,6 +169,7 @@ export async function parseInWorkers(
     onParsed: (item: ParseItem, parsed: IndexedSource | null) => void,
     parser: string | null,
     bytes?: SharedArrayBuffer,
+    afterPriority?: Promise<void>,
 ): Promise<void> {
     const chunks: ParseItem[][] = [];
     // Keep rare grammars on fewer workers. Spread the biggest files across
@@ -190,16 +191,27 @@ export async function parseInWorkers(
     chunks.sort((a, b) => b[0].size - a[0].size);
     // Bound the queue so closing a server during warmup doesn't restart
     // retired workers or block a separate text request behind the entire tree.
-    const limit = parser && !bytes ? BULK_SIZE : POOL_SIZE;
     let next = 0;
-    async function drain(): Promise<void> {
+    async function drain(limit: number): Promise<void> {
         while (next < chunks.length) {
             const chunk = chunks[next++];
             const results = await run<Array<IndexedSource | null>>({ kind: "parse", root, files: chunk, library: parser, bytes }, limit);
             for (let i = 0; i < chunk.length; i++) onParsed(chunk[i], results[i]);
         }
     }
-    await Promise.all(Array.from({ length: Math.min(limit, chunks.length) }, drain));
+    const drains = Array.from({ length: Math.min(POOL_SIZE, chunks.length) }, () => drain(POOL_SIZE));
+    if (parser && BULK_SIZE > POOL_SIZE && chunks.length > POOL_SIZE) {
+        if (!bytes) drains.push(drain(BULK_SIZE));
+        else if (afterPriority) {
+            // Let the MCP reply run before starting another native worker.
+            // A client may also have shut down the pool after that reply.
+            drains.push(afterPriority.then(async () => {
+                await new Promise<void>(resolve => setImmediate(resolve));
+                if (slots.length) await drain(BULK_SIZE);
+            }));
+        }
+    }
+    await Promise.all(drains);
 }
 
 export function shutdownPool(): void {

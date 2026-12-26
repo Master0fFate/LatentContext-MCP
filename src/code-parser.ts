@@ -99,10 +99,20 @@ function* wasmMatches(query: Query, root: Node): Iterable<Capture[]> {
     }
 }
 
-function collect(matches: Iterable<Capture[]>, source: string): { definitions: Map<number, Definition>; references: Map<number, Reference> } {
-    const definitions = new Map<number, Definition>();
+function referenceSink(source: string) {
     const references = new Map<number, Reference>();
+    function reference(kind: RefKind, index: number, end: number, row: number): void {
+        const existing = references.get(index);
+        if (existing && REF_KIND_INDEX.get(existing.kind)! >= REF_KIND_INDEX.get(kind)!) return;
+        if (end > index && end - index <= MAX_NAME_LENGTH) {
+            references.set(index, { name: source.slice(index, end), kind, index, row });
+        }
+    }
+    return {references, reference};
+}
 
+function collect(matches: Iterable<Capture[]>, source: string, {references, reference} = referenceSink(source)) {
+    const definitions = new Map<number, Definition>();
     for (const match of matches) {
         let nameNode: Capture | null = null;
         let ownerNode: Capture | null = null;
@@ -117,14 +127,7 @@ function collect(matches: Iterable<Capture[]>, source: string): { definitions: M
                 defNode = capture;
                 defKind = captureName.slice(4) as SymbolKind;
             } else if (captureName.startsWith("ref.")) {
-                const kind = captureName.slice(4) as RefKind;
-                const node = capture;
-                const existing = references.get(node.startIndex);
-                if (existing && REF_KIND_INDEX.get(existing.kind)! >= REF_KIND_INDEX.get(kind)!) continue;
-                const name = source.slice(node.startIndex, node.endIndex);
-                if (name.length > 0 && name.length <= MAX_NAME_LENGTH) {
-                    references.set(node.startIndex, { name, kind, index: node.startIndex, row: node.startRow });
-                }
+                reference(captureName.slice(4) as RefKind, capture.startIndex, capture.endIndex, capture.startRow);
             }
         }
 
@@ -227,10 +230,13 @@ function symbolsOf(source: string, root: Node, query: Query): ParsedFile {
 // Keep partial symbols for incomplete edits when no better grammar is available.
 export async function probeSource(lang: LanguageId, source: string, partial = true, batch?: NativeBatch): Promise<{ parsed: ParsedFile; valid: boolean } | null> {
     if (!source.length) return { valid: true, parsed: EMPTY };
-    const native = batch?.parse(lang, source, partial);
-    if (native) {
-        const { definitions, references } = collect(native.matches, source);
-        return {valid: native.valid, parsed: build(source, definitions, references)};
+    if (batch) {
+        const sink = referenceSink(source);
+        const native = batch.parse(lang, source, partial, sink.reference);
+        if (native) {
+            const { definitions, references } = collect(native.matches, source, sink);
+            return {valid: native.valid, parsed: build(source, definitions, references)};
+        }
     }
     return withTree(lang, source, (root, query) => ({
         valid: !root.hasError,

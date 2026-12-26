@@ -213,12 +213,11 @@ export class CodeIndex {
             const reuse = await priorityPaths(this.root, changed, priority.names);
             if (this.closed) return;
             // Reserve the first worker(s) for hits and keep the rest busy.
-            await Promise.all([
-                this.parse(changed.filter(f => reuse.first.has(f.path)), reuse).then(() => {
-                    if (this.watching && !this.closed) priority.publish();
-                }),
-                this.parse(changed.filter(f => !reuse.first.has(f.path)), reuse),
-            ]);
+            const first = this.parse(changed.filter(f => reuse.first.has(f.path)), reuse).then(() => {
+                if (this.watching && !this.closed) priority.publish();
+            });
+            const rest = this.parse(changed.filter(f => !reuse.first.has(f.path)), reuse, first);
+            await Promise.all([first, rest]);
             this.priority = undefined;
         } else {
             await this.parse(changed);
@@ -262,7 +261,7 @@ export class CodeIndex {
         if (!this.closed && (changed.length > 0 || removed > 0)) this.scheduleSave();
     }
 
-    private async parse(entries: readonly ScanEntry[], reuse?: PriorityFiles): Promise<void> {
+    private async parse(entries: readonly ScanEntry[], reuse?: PriorityFiles, afterPriority?: Promise<void>): Promise<void> {
         if (entries.length === 0) return;
         const items: ParseItem[] = entries.map(({path, size}) => ({path, size, offset: reuse?.offsets.get(path)}));
         const stats = new Map(entries.map((entry) => [entry.path, entry]));
@@ -282,7 +281,7 @@ export class CodeIndex {
             const results = await parseFiles(this.root, items, parser);
             for (let i = 0; i < items.length; i++) ingest(items[i], results[i]);
         } else {
-            await parseInWorkers(this.root, items, ingest, parser, reuse?.bytes);
+            await parseInWorkers(this.root, items, ingest, parser, reuse?.bytes, afterPriority);
         }
     }
 

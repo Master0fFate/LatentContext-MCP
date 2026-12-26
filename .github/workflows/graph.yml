@@ -69,7 +69,7 @@ jobs:
         run: |
           exe=latentcontext
           if [[ "$RUNNER_OS" == Windows ]]; then exe+=".exe"; fi
-          python benchmarks/coding/graph.py --root dist/repos --fetch --require-native --trials 18 --direct-trials 12 \
+          python benchmarks/coding/graph.py --root dist/repos --fetch --require-native --trials 24 --direct-trials 12 \
             --output "dist/$TARGET.jsonl" "dist/4.2.3/$exe" "dist/4.2.4/$exe" "dist/$exe"
       - uses: actions/upload-artifact@v6
         if: always() && (inputs.suite == 'all' || inputs.suite == 'cold')
