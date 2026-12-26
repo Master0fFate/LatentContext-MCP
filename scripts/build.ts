@@ -15,6 +15,9 @@ const native = Bun.argv.includes("--wasm-only") ? null : await buildParser();
 const key = native && runtimeKey([{name: basename(native), data: readFileSync(native)}]);
 await Bun.build({
     target: "bun",
+    // Keep import.meta.url relative to the embedded worker and config modules.
+    format: "esm",
+    bytecode: true,
     entrypoints: ["src/index.ts", "src/code-worker.ts"],
     compile: { outfile: "dist/latentcontext", autoloadDotenv: false, autoloadBunfig: false },
     plugins: [{

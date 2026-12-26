@@ -1,9 +1,10 @@
-import { readdirSync, readFileSync, statSync, type Dirent } from "node:fs";
-import { isAbsolute, join } from "node:path";
+import { readdirSync, readFileSync, lstatSync, type Dirent } from "node:fs";
+import { isAbsolute, join, sep } from "node:path";
 
 export interface ScanEntry {
     path: string;
     mtimeMs: number;
+    ctimeMs: number;
     size: number;
 }
 
@@ -21,6 +22,7 @@ interface Rule {
 interface RuleSet {
     base: string;
     rules: Rule[];
+    any?: RegExp;
 }
 
 const PRIVATE = /(^|\/)(?:\.env(?:\..*)?|\.netrc|\.npmrc|\.pypirc|\.ssh|\.aws|id_(?:rsa|dsa|ecdsa|ed25519)|[^/]+\.(?:pem|p12|pfx|key))($|\/)/i;
@@ -100,8 +102,9 @@ export function compileGitignore(text: string): Rule[] {
 
 export function isIgnored(chain: readonly RuleSet[], path: string, isDir: boolean): boolean {
     for (let i = chain.length - 1; i >= 0; i--) {
-        const { base, rules } = chain[i];
+        const { base, rules, any } = chain[i];
         const local = base ? path.slice(base.length) : path;
+        if (any && !any.test(local)) continue;
         for (let j = rules.length - 1; j >= 0; j--) {
             const rule = rules[j];
             if (rule.dirOnly && !isDir) continue;
@@ -114,7 +117,15 @@ export function isIgnored(chain: readonly RuleSet[], path: string, isDir: boolea
 function readRules(root: string, dir: string): RuleSet | null {
     try {
         const rules = compileGitignore(readFileSync(join(root, dir, ".gitignore"), "utf8"));
-        return rules.length > 0 ? { base: dir ? `${dir}/` : "", rules } : null;
+        if (!rules.length) return null;
+        // Most entries miss every rule. A single negative test can skip the
+        // ordered checks, including exceptions and directory-only patterns.
+        let any: RegExp | undefined;
+        if (rules.length >= 8 && rules.length <= 128) {
+            const alternatives = rules.map(r => r.regex.source).join("|");
+            if (alternatives.length <= 8192) any = new RegExp(alternatives);
+        }
+        return {base: dir ? dir + "/" : "", rules, any};
     } catch {
         return null;
     }
@@ -158,6 +169,7 @@ export function scanTree(root: string, start = "", maxFiles = Number.POSITIVE_IN
     while (stack.length > 0 && files.length < maxFiles) {
         const { dir, chain: parentChain } = stack.pop()!;
         const absolute = dir ? join(root, dir) : root;
+        const prefix = absolute + sep;
         let entries: Dirent[];
         try {
             entries = readdirSync(absolute, { withFileTypes: true });
@@ -182,8 +194,10 @@ export function scanTree(root: string, start = "", maxFiles = Number.POSITIVE_IN
                 if (!IGNORED_DIRS.has(name) && !isIgnored(chain, path, true)) stack.push({ dir: path, chain });
             } else if (entry.isFile() && !isIgnored(chain, path, false)) {
                 try {
-                    const stats = statSync(join(absolute, name));
-                    if (stats.size <= MAX_FILE_BYTES) files.push({ path, mtimeMs: stats.mtimeMs, size: stats.size });
+                    const stats = lstatSync(prefix + name);
+                    if (stats.isFile() && stats.size <= MAX_FILE_BYTES) {
+                        files.push({ path, mtimeMs: stats.mtimeMs, ctimeMs: stats.ctimeMs, size: stats.size });
+                    }
                 } catch {
                     continue;
                 }

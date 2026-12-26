@@ -60,7 +60,7 @@ function spawn(): Slot {
     return slot;
 }
 
-function take(): Promise<Slot> {
+function take(): Slot | Promise<Slot> {
     if (idleTimer) {
         clearTimeout(idleTimer);
         idleTimer = null;
@@ -68,9 +68,9 @@ function take(): Promise<Slot> {
     const idle = slots.find((slot) => !slot.busy);
     if (idle) {
         idle.busy = true;
-        return Promise.resolve(idle);
+        return idle;
     }
-    if (slots.length < POOL_SIZE) return Promise.resolve(spawn());
+    if (slots.length < POOL_SIZE) return spawn();
     return new Promise((resolve, reject) => waiting.push({ resolve, reject }));
 }
 
@@ -88,7 +88,10 @@ function release(slot: Slot): void {
 }
 
 async function run<T>(task: WorkerTask): Promise<T> {
-    const slot = await take();
+    // Send work to a free thread synchronously so the main thread can
+    // restore an existing snapshot while that worker scans the filesystem.
+    const available = take();
+    const slot = available instanceof Promise ? await available : available;
     try {
         return await new Promise<T>((resolve, reject) => {
             slot.pending = { resolve: resolve as (value: unknown) => void, reject };

@@ -130,6 +130,17 @@ function callees(symbol: CodeSymbol): Array<{ ref: CodeRef; target: CodeSymbol }
     return result;
 }
 
+const fileTerms = new WeakMap<CodeFile, string[]>();
+
+function pathWords(file: CodeFile): string[] {
+    let words = fileTerms.get(file);
+    if (!words) {
+        words = splitWords(file.path.replace(/\.[^./]+$/, ""));
+        fileTerms.set(file, words);
+    }
+    return words;
+}
+
 function score(indexes: readonly CodeIndex[], terms: QueryTerms): Map<CodeSymbol, number> {
     const scores = new Map<CodeSymbol, number>();
     const add = (symbol: CodeSymbol, value: number): void => {
@@ -157,8 +168,10 @@ function score(indexes: readonly CodeIndex[], terms: QueryTerms): Map<CodeSymbol
                 for (const symbol of matches) add(symbol, idf / Math.sqrt(symbol.wordCount));
             }
             if (word.length < 4) continue;
-            for (const [vocabulary, symbols] of index.defsByWord) {
-                if (vocabulary === word || symbols.size > MAX_WORD_FANOUT || !vocabulary.startsWith(word)) continue;
+            for (const vocabulary of index.defsByWord.keys()) {
+                if (vocabulary === word || !vocabulary.startsWith(word)) continue;
+                const symbols = index.defsByWord.get(vocabulary)!;
+                if (symbols.size > MAX_WORD_FANOUT) continue;
                 const idf = Math.log(1 + total / symbols.size) * 0.4;
                 for (const symbol of symbols) add(symbol, idf / Math.sqrt(symbol.wordCount));
             }
@@ -176,7 +189,8 @@ function score(indexes: readonly CodeIndex[], terms: QueryTerms): Map<CodeSymbol
     if (terms.words.length > 0) {
         for (const [symbol, value] of scores) {
             let hits = 0;
-            for (const word of terms.words) if (symbol.file.pathWords.includes(word)) hits++;
+            const parts = pathWords(symbol.file);
+            for (const word of terms.words) if (parts.includes(word)) hits++;
             const kindWeight = symbol.kind === "constant" ? 0.6 : symbol.kind === "type" || symbol.kind === "impl" ? 0.85 : 1;
             scores.set(symbol, (value + hits * 0.75) * kindWeight);
         }
@@ -289,9 +303,9 @@ function suggestions(indexes: readonly CodeIndex[], terms: QueryTerms): string[]
     for (const index of indexes) {
         for (const word of terms.words) {
             if (word.length < 3) continue;
-            for (const [vocabulary, symbols] of index.defsByWord) {
+            for (const vocabulary of index.defsByWord.keys()) {
                 if (!vocabulary.includes(word)) continue;
-                for (const symbol of symbols) {
+                for (const symbol of index.defsByWord.get(vocabulary)!) {
                     found.add(symbol.name);
                     if (found.size >= 12) return [...found];
                 }
