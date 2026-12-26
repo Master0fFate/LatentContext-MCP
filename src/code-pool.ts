@@ -1,5 +1,6 @@
 import { log } from "./logger.js";
 import { parserPath } from "./code-native.js";
+import { parserAsset } from "./parser-asset.js";
 import { availableParallelism } from "node:os";
 import { extname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -102,6 +103,20 @@ export function scanInWorker(root: string, maxFiles: number, candidates?: { scop
     return run<ScanResult>({ kind: "scan", root, maxFiles, candidates });
 }
 
+// On a fresh index, let the OS verify and load the shared library in parallel
+// with directory traversal. One task serves all roots. Cached indexes with no
+// changes don't touch the parser library at all.
+let library: Promise<string | null> | undefined;
+export function prepareParser(): void {
+    if (parserAsset && POOL_SIZE > 1 && process.env.LATENTCONTEXT_WASM_ONLY !== "1") {
+        library ??= run<string | null>({kind: "prepare"}).catch(() => null);
+    }
+}
+
+export function parserForIndex(): Promise<string | null> {
+    return library ??= Promise.resolve(parserPath());
+}
+
 export interface PriorityFiles {
     first: Set<string>;
     offsets: Map<string, number>;
@@ -122,14 +137,12 @@ export async function priorityPaths(root: string, entries: readonly ParseItem[],
         return {path, size, offset};
     });
     const bytes = new SharedArrayBuffer(used);
-    const size = Math.ceil(files.length / POOL_SIZE);
+    // Give idle workers extra batches to steal if a DLL is still loading.
+    const size = Math.ceil(files.length / (POOL_SIZE * 4));
     const jobs: Promise<string[]>[] = [];
     for (let i = 0; i < files.length; i += size) {
         jobs.push(run<string[]>({kind: "priority", root, files: files.slice(i, i + size), names, bytes}));
     }
-    // Let run() post the reads before installing the embedded parser.
-    await Promise.resolve();
-    parserPath();
     return {first: new Set((await Promise.all(jobs)).flat()), offsets, bytes};
 }
 
@@ -139,6 +152,7 @@ export async function parseInWorkers(
     onParsed: (item: ParseItem, parsed: IndexedSource | null) => void,
     bytes?: SharedArrayBuffer,
 ): Promise<void> {
+    const parser = await parserForIndex();
     const chunks: ParseItem[][] = [];
     // Keep rare grammars on fewer workers. Spread the biggest files across
     // chunks to avoid leaving one worker with a long tail of large inputs.
@@ -163,7 +177,7 @@ export async function parseInWorkers(
     async function drain(): Promise<void> {
         while (next < chunks.length) {
             const chunk = chunks[next++];
-            const results = await run<Array<IndexedSource | null>>({ kind: "parse", root, files: chunk, library: parserPath(), bytes });
+            const results = await run<Array<IndexedSource | null>>({ kind: "parse", root, files: chunk, library: parser, bytes });
             for (let i = 0; i < chunk.length; i++) onParsed(chunk[i], results[i]);
         }
     }

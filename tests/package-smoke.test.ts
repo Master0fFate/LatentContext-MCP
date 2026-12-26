@@ -96,3 +96,38 @@ test("isolated executable indexes workers, tracks edits and runs a review over s
         await removeServerDirectory(dir);
     }
 });
+
+test("restarting with an unchanged graph skips parser setup and an edit reparses only one file", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "lc-restart-"));
+    const dataDir = join(dir, ".latentcontext");
+    const binary = resolve(process.env.LC_BINARY ?? "dist/latentcontext" + (process.platform === "win32" ? ".exe" : ""));
+    async function launch(query: string) {
+        const client = new Client({name: "restart-qa", version: "1"});
+        try {
+            await client.connect(new StdioClientTransport({command: binary, cwd: dir, env: {
+                LATENTCONTEXT_CODE_ROOT: dir, LATENTCONTEXT_DATA_DIR: dataDir,
+                LATENTCONTEXT_HIDE_CONSOLE: "0", LATENTCONTEXT_WASM_ONLY: process.env.LATENTCONTEXT_WASM_ONLY ?? "0",
+            }, stderr: "pipe"}));
+            const response = await client.callTool({name: "code_explore", arguments: {mode: "source", query}});
+            assert.ok(!response.isError);
+            assert.equal((response.structuredContent as Record<string, unknown>).indexedFiles, 150);
+            assert.match((response.content as Array<{text: string}>)[0].text, new RegExp("function " + query));
+        } finally {
+            await client.close();
+        }
+        return readFileSync(join(dataDir, "server.log"), "utf8");
+    }
+    try {
+        for (let i = 0; i < 150; i++) {
+            writeFileSync(join(dir, i + ".js"), `export function runTask${i}() { return ${i} }`);
+        }
+        assert.match(await launch("runTask0"), /150 parsed, 0 removed/);
+        const unchanged = await launch("runTask0");
+        assert.match(unchanged, /symbols, 0 parsed, 0 removed/);
+        assert.doesNotMatch(unchanged, /Code parser:/);
+        writeFileSync(join(dir, "0.js"), "export function revisedTask() { return 123 }");
+        assert.match(await launch("revisedTask"), /symbols, 1 parsed, 0 removed/);
+    } finally {
+        await removeServerDirectory(dir);
+    }
+});

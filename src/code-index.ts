@@ -6,7 +6,7 @@ import { dirname, join, sep } from "node:path";
 import { deserialize, serialize } from "node:v8";
 import { extensionConfig, REF_KINDS, SYMBOL_KINDS, type LanguageId, type RefKind, type SymbolKind } from "./code-languages.js";
 import type { RefTuple, SymbolTuple } from "./code-parser.js";
-import { parseInWorkers, priorityPaths, scanInWorker, type PriorityFiles } from "./code-pool.js";
+import { parseInWorkers, parserForIndex, prepareParser, priorityPaths, scanInWorker, type PriorityFiles } from "./code-pool.js";
 import { IGNORED_DIRS, isPathIgnored, MAX_FILE_BYTES, scanTree, validProjectPath, type ScanEntry } from "./code-scan.js";
 import { parseFiles, type IndexedSource, type ParseItem } from "./code-worker.js";
 import { log } from "./logger.js";
@@ -195,7 +195,9 @@ export class CodeIndex {
         this.rescan = false;
         this.dirty.clear();
         const startedAt = performance.now();
-        const { files, dirs } = await scanInWorker(this.root, MAX_FILES);
+        const scan = scanInWorker(this.root, MAX_FILES);
+        if (this.scanning) prepareParser();
+        const { files, dirs } = await scan;
         this.scanning = false;
         if (this.closed) return;
         const seen = new Set<string>();
@@ -281,7 +283,7 @@ export class CodeIndex {
             }
         };
         if (!reuse && items.length <= INLINE_PARSE_LIMIT) {
-            const results = await parseFiles(this.root, items);
+            const results = await parseFiles(this.root, items, await parserForIndex());
             for (let i = 0; i < items.length; i++) ingest(items[i], results[i]);
         } else {
             await parseInWorkers(this.root, items, ingest, reuse?.bytes);

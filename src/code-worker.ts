@@ -19,6 +19,7 @@ export interface IndexedSource extends ParsedFile {
 }
 
 export type WorkerTask =
+    | { kind: "prepare" }
     | { kind: "priority"; root: string; files: ParseItem[]; names: string[]; bytes: SharedArrayBuffer }
     | { kind: "text"; root: string; request: TextRequest }
     | { kind: "scan"; root: string; maxFiles: number; candidates?: { scope: string; names: string[] } }
@@ -95,6 +96,13 @@ export async function parseFiles(root: string, files: readonly SourceFile[], lib
 
 parentPort?.on("message", (task: WorkerTask) => {
     const work = Promise.resolve().then(async () => {
+        if (task.kind === "prepare") {
+            const file = parserPath();
+            const batch = nativeBatch(file);
+            if (!batch) return null;
+            batch.close();
+            return file;
+        }
         if (task.kind === "priority") {
             // Every captured definition and reference is a literal substring of
             // the file. Check bytes before decoding or loading a grammar.
