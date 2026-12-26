@@ -42,6 +42,11 @@ jobs:
           export LATENTCONTEXT_BENCH_MODEL="$PWD/minilm"
           cd patch
           bash benchmarks/compare.sh
+      - name: Verify and display benchmark records
+        working-directory: patch/dist
+        run: |
+          sha256sum navigation-results.jsonl memory-results.jsonl
+          cat navigation-results.jsonl memory-results.jsonl
       - uses: actions/upload-artifact@v6
         with:
           name: measurements
