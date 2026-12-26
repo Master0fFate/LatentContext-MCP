@@ -75,7 +75,7 @@ def measure(binary, root, direct, require_native):
         if len(measurements) != 1:
             raise ValueError(f"Expected one full index from {version}: {log[-1500:]}")
         files, symbols, parsed, index_ms = map(int, measurements[0])
-        if version == "4.2.4" and require_native and ("Code parser: native" not in log or "Code parser: wasm" in log):
+        if version in ("4.2.4", "4.2.5") and require_native and ("Code parser: native" not in log or "Code parser: wasm" in log):
             raise RuntimeError("The benchmark requires the embedded native parser")
         snapshot, = (data / "code-index").glob("*.bin")
         digest = json.loads(subprocess.check_output(["bun", DIGEST, snapshot], timeout=45))
@@ -100,6 +100,15 @@ def target_platform():
     return system + ("-arm64" if platform.machine().lower() in ("arm64", "aarch64") else "-x64")
 
 
+def rotation(binaries, trial, project):
+    # Three binaries occupy each position once over three trials. Reverse
+    # the order for the next cycle to cover all six permutations.
+    count = len(binaries)
+    order = binaries if count <= 2 or trial // count % 2 == 0 else binaries[::-1]
+    start = (trial + project) % count
+    return order[start:] + order[:start]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", required=True, type=Path)
@@ -116,15 +125,10 @@ def main():
     target = target_platform()
     output = args.output.open("w", encoding="utf-8", newline="\n") if args.output else sys.stdout
     checks = {}
-    count = len(args.binaries)
     for direct, trials in [(False, args.trials), (True, args.direct_trials)]:
         for i in range(trials):
-            # For three binaries, use each position once over three trials and
-            # all six permutations over six. Keep each pair on the same runner.
-            order = args.binaries if i // count % 2 == 0 else list(reversed(args.binaries))
             for j, root in enumerate(roots):
-                offset = (i + j) % count
-                for pos, binary in enumerate(order[offset:] + order[:offset]):
+                for pos, binary in enumerate(rotation(args.binaries, i, j)):
                     row = measure(binary, root, direct, args.require_native)
                     row.update(platform=target, trial=i+1, position=pos+1, trackedFiles=tracked[root.name])
                     print(json.dumps(row), file=output, flush=True)

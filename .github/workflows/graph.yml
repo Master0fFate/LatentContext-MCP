@@ -46,15 +46,13 @@ jobs:
         run: |
           bun install --ignore-scripts --frozen-lockfile
           bun run build
-          LC_REQUIRE_NATIVE=1 bun test tests/navigation.test.ts --timeout 45000
+          LC_REQUIRE_NATIVE=1 bun test tests/navigation.test.ts tests/code-cache.test.ts --timeout 45000
           bun -e 'const os = require("node:os"); console.log(os.release(), os.cpus()[0].model, os.availableParallelism(), os.totalmem())'
       - name: Fetch and verify published baselines
         env:
           GH_TOKEN: ${{ github.token }}
-          SUITE: ${{ inputs.suite }}
         run: |
-          versions=(4.2.2 4.2.3)
-          if [[ "$SUITE" == restart ]]; then versions=(4.2.3); fi
+          versions=(4.2.3 4.2.4)
           for version in "${versions[@]}"; do
             dest="dist/$version"
             file="latentcontext-v$version-$TARGET"
@@ -71,8 +69,8 @@ jobs:
         run: |
           exe=latentcontext
           if [[ "$RUNNER_OS" == Windows ]]; then exe+=".exe"; fi
-          python benchmarks/coding/graph.py --root dist/repos --fetch --require-native \
-            --output "dist/$TARGET.jsonl" "dist/4.2.2/$exe" "dist/4.2.3/$exe" "dist/$exe"
+          python benchmarks/coding/graph.py --root dist/repos --fetch --require-native --trials 12 --direct-trials 6 \
+            --output "dist/$TARGET.jsonl" "dist/4.2.3/$exe" "dist/4.2.4/$exe" "dist/$exe"
       - uses: actions/upload-artifact@v6
         if: always() && inputs.suite != 'restart'
         with:
@@ -86,8 +84,8 @@ jobs:
         run: |
           exe=latentcontext
           if [[ "$RUNNER_OS" == Windows ]]; then exe+=".exe"; fi
-          python benchmarks/coding/restart.py --root dist/repos --fetch --output "dist/restart-$TARGET.jsonl" \
-            "dist/4.2.3/$exe" "dist/$exe"
+          python benchmarks/coding/restart.py --root dist/repos --fetch --trials 12 --output "dist/restart-$TARGET.jsonl" \
+            "dist/4.2.3/$exe" "dist/4.2.4/$exe" "dist/$exe"
       - uses: actions/upload-artifact@v6
         if: inputs.suite != 'cold'
         with:
