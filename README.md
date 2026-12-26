@@ -25,13 +25,13 @@
 LatentContext is a local [Model Context Protocol](https://modelcontextprotocol.io/) server. It gives an assistant three things it normally lacks:
 
 - **A memory** that survives the context window: notes, session summaries, a knowledge graph, and optional local embeddings in SQLite.
-- **A map of your code**: a tree-sitter index of every symbol, call, and reference in the project, kept fresh by file watchers and answered in one tool call.
+- **A map of your code**: literal search across UTF-8 files, plus a live tree-sitter index of symbols, calls and references in files with a matching parser.
 - **A review ledger**: plan-driven code review with syntax and security checks, caller impact, verdicts, and step tracking.
 
 Everything runs in-process over stdio. No database server, no native build step, no API keys, and no child processes per tool call.
 
 > [!IMPORTANT]
-> **4.1 ships as a standalone executable.** The server includes Bun, SQLite, the parser, all 19 grammars and four review profiles. Use `code_explore` with `mode: "callers"` for a compact definition and call-site list. [See the benchmark results](benchmarks/README.md).
+> **An unfamiliar extension still works.** Find, search and read UTF-8 files with `code_explore`, including files with no extension. The [19 built-in parsers](#built-in-parsers-and-extension-mappings) add symbol navigation and call analysis. [See the agent benchmark](#performance).
 
 ## Tools at a glance
 
@@ -57,14 +57,14 @@ Everything runs in-process over stdio. No database server, no native build step,
 | ⚡ **Built for speed** | Parsing and scanning run on a worker-thread pool. Results live in in-memory indexes. A versioned snapshot lets the next process reuse unchanged files. |
 | 🔄 **Always current** | Native recursive watchers on Windows and macOS, per-directory watchers on Linux. Only changed files are re-parsed. |
 | 🪟 **Quiet on Windows** | Tool calls spawn no processes, so no console windows flash. Worker threads do all the heavy work. |
-| 🌍 **19 languages** | TypeScript, TSX, JavaScript, Python, Rust, Go, Java, C#, C, C++, Ruby, PHP, Kotlin, Scala, Lua, Zig, Elixir, Bash, PowerShell. |
+| 🌍 **Built-in parsers** | TypeScript, TSX, JavaScript, Python, Rust, Go, Java, C#, C, C++, Ruby, PHP, Kotlin, Scala, Lua, Zig, Elixir, Bash, PowerShell. |
 | 🔍 **Stateful code review** | Plan steps, review lenses, syntax and security checks in 19 languages, caller impact, verdicts, and patch hints that persist across restarts. |
 | 🧠 **Session memory** | Tiered working memory, compression, a knowledge graph, and semantic retrieval within a token budget. |
 | 🔌 **Works everywhere** | Portable JSON Schema, tool annotations, output schemas, and server instructions for Claude Code, Claude Desktop, Cursor, VS Code, Windsurf, Codex CLI, Gemini CLI, and more. |
 
 ## Quick start
 
-1. Download the [latest GitHub release](https://github.com/Master0fFate/LatentContext-MCP/releases/latest) for Windows x64, Linux x64 (glibc), or macOS on Apple Silicon. Choose the archive named `latentcontext-v4.1.1-…` for your platform.
+1. Download the [latest GitHub release](https://github.com/Master0fFate/LatentContext-MCP/releases/latest) for Windows x64, Linux x64 (glibc), or macOS on Apple Silicon. Choose the archive named `latentcontext-v4.2.0-…` for your platform.
 2. Extract `latentcontext` or `latentcontext.exe` to a permanent location. The archive includes the runtime. No separate package manager, Node.js or Bun installation is required.
 3. Set your MCP host's command to the absolute path and restart the host. On Windows, for example, use `C:/Tools/LatentContext/latentcontext.exe`.
 
@@ -80,7 +80,7 @@ Everything runs in-process over stdio. No database server, no native build step,
 
 The server communicates over standard input and output. Launch it through your host. For a terminal-only download check, compare the archive's SHA-256 digest with `SHA256SUMS` on the release page. Binaries do not have a publisher certificate or Apple notarization.
 
-### Upgrading from v4.1.0
+### Upgrading from v4.1.x
 
 Stop the server and replace the executable. Keep your configuration and database. The symbol index rebuilds once. Local embeddings still require opt-in. The native CPU runtime needs a writable user cache on first use.
 
@@ -98,10 +98,14 @@ Keep the data directory on local storage with write access for SQLite's `-wal` a
 
 ### `code_explore`
 
-Start with the smallest answer that serves your task. Batch related names in one request. Exact matches bypass fuzzy search. Call edges are inferred from names, so check ambiguous matches before editing. Text search is still useful for string literals, dynamic calls and unsupported languages.
+Start with the smallest answer that serves your task. Batch related names in one request. Exact matches bypass fuzzy search. Call edges are inferred from names, so check ambiguous matches before editing. When `source` finds no symbols it tries a literal text search. Use `text` directly for a string, configuration value or new file format, even if a symbol elsewhere has the same name.
 
 | Task | Request |
 | --- | --- |
+| Find files by path fragment | `{"mode":"files","query":".wxyz"}` |
+| Search any UTF-8 file | `{"mode":"text","query":"deliver-to-moon","scope":"src"}` |
+| Read a range by relative path | `{"mode":"read","query":"src/pipeline.wxyz","start_line":2,"max_lines":20}` |
+| Inspect only matching lines in named definitions | `{"mode":"edit","query":"dispatch collect","scope":"src","contains":"return"}` |
 | Locate definitions | `{"query":"getDb closeDatabase","mode":"lookup"}` |
 | Find direct callers | `{"query":"getActiveSession","mode":"callers"}` |
 | Inspect code before editing | `{"query":"startSession","mode":"source","token_budget":1200}` |
@@ -118,9 +122,17 @@ code_explore { "query": "src/server.ts" }
 | --- | --- | --- |
 | `query` | required | Symbol names, `Owner.member`, file names, or a question. |
 | `root` | client roots | Absolute project directory, to explore a project other than the current one. |
-| `mode` | `source` | `lookup`, `callers` or `source`. |
+| `mode` | `source` | `files`, `text`, `read`, `edit`, `lookup`, `callers` or `source`. |
+| `scope` | project | Relative file or directory for `files`, `text` or `edit`. |
+| `contains` | all lines | Keep lines containing this literal in `edit`. |
+| `start_line` | `1` | First line to consider per file in `text` or `read`. |
+| `max_lines` | `40` / `80` | Total matching lines in `text` or lines in `read`, up to 500. |
 | `max_files` | `10` | Maximum files whose source is included. |
-| `token_budget` | `8000` | Upper bound on response size. |
+| `token_budget` | `8000` | Text budget, 64 to 64,000 tokens. |
+
+`edit` is a read-only view. It resolves exact names independently, preserves file paths and line numbers and reports missing names. Omit `contains` for the definition body. Use `source` when the surrounding logic matters.
+
+**Code-only setup.** Add `"env": {"LATENTCONTEXT_CODE_ONLY":"1"}` alongside `command` for agents that need only `code_explore`. This skips memory database startup, omits structured metadata and loads the project graph on demand. A scoped first edit parses candidate files only. The default profile keeps all 11 tools.
 
 A real response for `"referencesTo resolveRef"` on this repository, trimmed for length:
 
@@ -156,25 +168,20 @@ referencesTo ← impactOf src/code-explore.ts:212, explore src/code-explore.ts:3
 
 ### Performance
 
-**The agent used 11.6% fewer total tokens and 20.2% less wall time** across 12 attempts per tool. A local Qwen3 4B agent searched production code in Express, Flask and Requests. It located the exact definition and all direct callers in **10/12 attempts with LatentContext** and **5/12 with ripgrep**.
+Three models each attempted four seeded, two-file repairs in date-fns and es-toolkit with each tool. The models searched for named functions, submitted patches and could retry once after a failure. The harness ran focused tests. Totals include failed attempts and all model turns.
 
-![Total model tokens and elapsed seconds per task, with exact-answer counts](benchmarks/tasks.svg)
+![Latent Context used 4,727 tokens in 58.54 seconds and passed 6 of 12. Ripgrep passed 6, Code Index MCP and ast-grep MCP each passed 7.](benchmarks/coding/agents.svg)
 
-Each attempt includes tool startup, inference, and the final answer. These six tasks measure symbol navigation with one model. Both tools made mistakes. The time difference varied across repeated runs.
+**Latent Context used 22.2% fewer tokens and 11.3% less elapsed time than ripgrep.** Both passed 6 of 12 attempts. Latent Context used 37.8% fewer tokens than Code Index MCP and 19.7% fewer than ast-grep MCP. Both other servers passed 7 of 12. Ripgrep had the fastest search alone. Each combination ran once, so timings are indicative.
 
-#### How the index scales
-
-The chart below measures the tools alone. At 4,096 generated files a warm caller lookup took 0.52 ms, compared with 15.87 ms for a fresh ripgrep process. The first lookup including indexing took 825 ms. Use text search for one-off literals and keep the server running for repeated symbol searches.
-
-![Warm latency, response tokens and first response with indexing by file count](benchmarks/navigation.svg)
-
-[Methods and version comparisons](benchmarks/README.md) · [Agent turns](benchmarks/task-results.jsonl) · [Navigation data](benchmarks/navigation-results.jsonl) · [Memory data](benchmarks/memory-results.jsonl)
+[Methods and results by model](benchmarks/README.md) · [Filter by model or project (HTML download)](https://github.com/Master0fFate/LatentContext-MCP/releases/download/v4.2.0/report.html) · [All 48 attempts](benchmarks/coding/results.jsonl)
 
 ### How it works
 
 ```mermaid
 flowchart LR
     A[Project files] -->|scan + .gitignore| B(Worker pool)
+    B -->|UTF-8 files| I[Paths, literal hits and line ranges]
     B -->|tree-sitter WASM| C[Symbols + references]
     C --> D[(In-memory indexes)]
     D -->|Bun snapshot| E[(Cache on disk)]
@@ -200,9 +207,23 @@ flowchart LR
 
 A `.gitignore` edit or a large burst of changes, such as a branch switch, triggers one rescan. The index persists to `<data dir>/code-index/` and is reused on the next start.
 
-### Supported languages
+### Built-in parsers and extension mappings
 
-| Language | Extensions |
+**File access is independent of the parser list.** A custom DSL, a `.proto` file and an extensionless `Procfile` are all searchable as UTF-8 text. `files` matches a case-insensitive path fragment (`*` lists paths), `text` finds case-sensitive literals, and `read` returns numbered lines. These modes read disk on demand. Only files with a matching grammar contribute symbols and call edges.
+
+If your team writes TypeScript in `.custom` files or Python in `Jobfile`, add this to the server's environment and restart the host.
+
+```json
+{
+  "LATENTCONTEXT_EXTENSIONS": "{\".custom\":\"typescript\",\"Jobfile\":\"python\"}"
+}
+```
+
+Keys with a leading dot map suffixes, including compound ones. Other keys match whole filenames. Matching ignores case. Use the [parser IDs](src/code-languages.ts) such as `javascript`, `csharp` and `cpp`. An alias tells the parser which syntax to expect. A genuinely different language still needs its own grammar for structural analysis.
+
+Text access observes nested `.gitignore` rules, skips common cache directories, links, binary data and common private paths such as `.env` and `*.key`. Keep sensitive data outside the selected root. The scanner caps walks at 200,000 files, skips files over 1,500,000 bytes and clips text excerpts to 500 characters per line. Narrow large requests with `scope` and use `start_line` to continue reading.
+
+| Parser | Built-in extensions and filenames |
 | --- | --- |
 | TypeScript / TSX | `.ts` `.mts` `.cts` `.tsx` |
 | JavaScript | `.js` `.mjs` `.cjs` `.jsx` |
@@ -212,14 +233,14 @@ A `.gitignore` edit or a large burst of changes, such as a branch switch, trigge
 | Java | `.java` |
 | C# | `.cs` |
 | C / C++ | `.c` · `.cc` `.cpp` `.cxx` `.h` `.hh` `.hpp` `.hxx` `.ino` |
-| Ruby | `.rb` `.rake` |
+| Ruby | `.rb` `.rake` `Gemfile` `Rakefile` `Guardfile` |
 | PHP | `.php` |
 | Kotlin | `.kt` `.kts` |
 | Scala | `.scala` `.sc` |
 | Lua | `.lua` |
 | Zig | `.zig` |
 | Elixir | `.ex` `.exs` |
-| Bash | `.sh` `.bash` |
+| Bash | `.sh` `.bash` `.bashrc` `.bash_profile` |
 | PowerShell | `.ps1` `.psm1` |
 
 ### Choosing the project
@@ -369,6 +390,8 @@ Add the `mcpServers` block to `~/.gemini/settings.json`, or to `.gemini/settings
 
 | Variable | Effect |
 | --- | --- |
+| `LATENTCONTEXT_CODE_ONLY` | Set to `1` to expose only `code_explore`. Requires the code index. |
+| `LATENTCONTEXT_EXTENSIONS` | JSON object mapping custom suffixes and filenames to parser IDs. |
 | `LATENTCONTEXT_CODE_ROOT` | Project directory (or directories) for `code_explore`. Overrides client roots. |
 | `LATENTCONTEXT_CODE_INDEX` | Set to `0` or `off` to disable the code index and hide `code_explore`. Reviews then skip caller context. |
 | `LATENTCONTEXT_REVIEW_PROFILES` | Directory of `*.md` review lenses. Replaces the bundled lenses. |

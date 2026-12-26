@@ -1,117 +1,81 @@
-# LatentContext 4.1.1 measurements
+# Two-file coding benchmark
 
-## Real agent tasks
+Across 12 attempts per method, Latent Context used **1,352 fewer tokens (22.2%)** and **7.49 fewer seconds (11.3%)** than ripgrep. It used fewer tokens in 11 pairs and less time in eight. Code Index MCP and ast-grep MCP each solved one more case.
 
-Across 12 attempts per tool, LatentContext used **450 fewer tokens (11.6%)** and **34.29 fewer seconds (20.2%)**. It returned the exact set of locations on 10 attempts. The ripgrep agent did so on five.
+![Total model tokens, elapsed seconds and successful repairs for each search method](coding/agents.svg)
 
-![Agent token costs and wall time by symbol, comparing LatentContext with ripgrep](tasks.svg)
+[Download the filterable report](https://github.com/Master0fFate/LatentContext-MCP/releases/download/v4.2.0/report.html) · [Per-turn usage, actions and outcomes](coding/results.jsonl) · [Measured run](https://github.com/Master0fFate/LatentContext-MCP/actions/runs/51867735865)
 
-| Backend | Input | Of which cached | Output | Total | Elapsed | Median per attempt | Exact |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| ripgrep | 3,558 | 1,112 | 328 | 3,886 | 169.97 s | 12.64 s | 5/12 |
-| 4.1.1 callers | 3,136 | 1,136 | 300 | 3,436 | 135.68 s | 10.66 s | 10/12 |
+| Search tool | Input | Output | Total | Elapsed | Median per attempt | Passed |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Latent Context | 4,031 | 696 | 4,727 | 58.54 s | 4.68 s | 6/12 |
+| ripgrep | 5,423 | 656 | 6,079 | 66.03 s | 4.98 s | 6/12 |
+| Code Index MCP | 6,929 | 673 | 7,602 | 93.34 s | 6.20 s | 7/12 |
+| ast-grep MCP | 5,233 | 654 | 5,887 | 71.54 s | 5.55 s | 7/12 |
 
-| Codebase | ripgrep tokens | Latent tokens | ripgrep time | Latent time | Exact, rg / Latent |
-|---|---:|---:|---:|---:|---:|
-| [Express 5.1.0](https://github.com/expressjs/express/tree/v5.1.0/lib) | 1,178 | 1,052 | 42.67 s | 39.39 s | 2/4 · 2/4 |
-| [Flask 3.1.2](https://github.com/pallets/flask/tree/3.1.2/src/flask) | 1,426 | 1,186 | 72.53 s | 50.06 s | 2/4 · 4/4 |
-| [Requests 2.32.5](https://github.com/psf/requests/tree/v2.32.5/src/requests) | 1,282 | 1,198 | 54.77 s | 46.23 s | 1/4 · 4/4 |
+Latent Context used **37.8% fewer tokens** than Code Index MCP and **19.7% fewer** than ast-grep MCP. It returned 1,794 characters of evidence versus 4,542 with ripgrep. The shared instructions, model output and retries explain why shorter evidence translates into a smaller saving across the whole interaction. Ripgrep had the quickest raw lookup, 267 ms total versus 1,349 ms for Latent Context, including the latter's on-demand parsing.
 
-[All model actions, final answers and per-turn usage](task-results.jsonl)
+### How much did the model matter?
 
-LatentContext used fewer tokens in 12 of 12 pairs and took less time in nine. In all 24 attempts the model issued one search and then answered. Only three pairs had correct answers on both sides. Those pairs took 40.42 s and 937 tokens with LatentContext versus 63.43 s and 1,084 tokens with ripgrep. That subset is too small to extrapolate.
+Each cell gives total tokens, elapsed time and repairs passed across four attempts.
 
-The two LatentContext misses on Express both gave `send.js:161` for the `send` function in `response.js:161`. Six ripgrep misses included imports, and one omitted an invocation. A slow 34.04 s Flask attempt accounted for much of the elapsed-time difference. The second attempt at that same task was slightly faster with ripgrep. Treat the wall times as descriptive observations.
+| Model | Latent Context | ripgrep | Code Index MCP | ast-grep MCP |
+| --- | ---: | ---: | ---: | ---: |
+| Qwen3 4B Instruct 2507 | 963 · 26.30 s · 4/4 | 1,278 · 33.20 s · 4/4 | 1,737 · 49.09 s · 4/4 | 1,228 · 34.86 s · 4/4 |
+| Qwen2.5 Coder 3B Instruct | 1,533 · 21.51 s · 2/4 | 1,938 · 21.35 s · 2/4 | 2,143 · 26.88 s · 3/4 | 1,848 · 22.82 s · 3/4 |
+| LFM2.5 1.2B Instruct | 2,231 · 10.74 s · 0/4 | 2,863 · 11.48 s · 0/4 | 3,722 · 17.37 s · 0/4 | 2,811 · 13.87 s · 0/4 |
 
-### What the agent did
+Five model and task pairs passed with every tool. On that small subset, Latent Context used 1,186 tokens in 29.02 s, ripgrep 1,626 in 37.01 s, Code Index MCP 2,186 in 54.33 s and ast-grep MCP 1,559 in 38.88 s. Failures are included in the main chart. The smallest model failed every repair, and the two 6/12 methods solved different subsets.
 
-The local Qwen3-4B-Instruct-2507 agent had to find the start line of a definition and **every direct invocation** in each production source directory. The six cases cover trust configuration and charset handling in Express, endpoint naming and package discovery in Flask, and proxy choice and encoding detection in Requests. Each answer had to match a hand-checked set of file and line pairs exactly. An import counted as a false positive. We ignored order and accepted both plain location lists and the requested `FINAL` prefix.
+### Why there are two runs
 
-The [agent loop](tasks.bench.ts) starts from a fresh conversation, with up to five turns. The model generates the tool commands and final answer. It can search an identifier or request a numbered file range. A shared text interface exposes one search backend at a time. The ripgrep arm executes `rg --no-config --no-heading -n -w -F -- NAME .` and strips leading `./`. The LatentContext arm uses the MCP SDK over stdio with `code_explore` in `callers` mode and returns its text content. Both use a 4,000-character tool cap. The tool description changes with the backend. The user prompt and grading rules are identical.
+The [initial run](https://github.com/Master0fFate/LatentContext-MCP/actions/runs/51866974035) used eager indexing and a narrower validator. It rejected some equivalent arithmetic using local variables and some responses with trailing delimiters. The final run allows those expressions and strips trailing separators for all four tools. It also defers graph construction for scoped code-only edits. These changes and different runner loads prevent isolating the effect of indexing from the change between rounds. [Initial per-turn records](coding/initial.jsonl) are preserved separately.
 
-Each tool runs twice on each task. The first tool alternates across tasks and reverses in trial two. Each attempt starts with a fresh index directory. Time starts before MCP launch and ends when the model responds or exhausts its turns. It includes inference, tools and the initial index, which can run during generation. Model loading, checkout, scoring and teardown are excluded. Both arms share one preloaded CPU inference server, serving one request at a time.
+| First run | Total tokens | Elapsed | Passed |
+| --- | ---: | ---: | ---: |
+| Latent Context | 5,224 | 98.41 s | 4/12 |
+| ripgrep | 6,719 | 75.97 s | 4/12 |
+| Code Index MCP | 7,992 | 101.16 s | 6/12 |
+| ast-grep MCP | 6,828 | 86.74 s | 3/12 |
 
-Tokens are the sum of llama.cpp's reported prompt and completion tokens over **all** model calls. This includes system instructions, the user prompt, prior turns, tool text fed back to the model, generated commands and final answers. Cached prompt tokens are included once in each reported prompt. Cross-task prompt reuse was disabled. The agent sees a compact search interface, so a client that forwards full MCP schemas or structured results will pay a different cost.
+## What the agents did
 
-These are six targeted navigation tasks with one model on a shared Linux x64 host. Timings can vary with CPU load. A task may finish quickly with an incorrect answer. We report all attempts and separate accuracy from duration. These measurements do not establish a model's preference between tools, editing or debugging performance, or savings across an entire development session.
+Each model got four issues. Each issue named two functions and the type of statement to change. The agent chose a single or batched search, inspected both implementations, then wrote two replacement expressions. The harness applied them to a disposable checkout, executed [focused tests](coding/checks.ts.txt) with Bun and allowed one retry after a rejected patch or failed test. A pass requires both fixes. The harness first checks that clean upstream passes and that the seeded version fails.
 
-### Reproduce the agent runs
+| Pinned project | Tracked files | Two-file repairs |
+| --- | ---: | --- |
+| [date-fns](https://github.com/date-fns/date-fns/tree/a9739fb3e5384a810e90d7376446f6d84ecc5029) | 2,070 | Truncate negative durations correctly in `minutesToHours` and `secondsToMinutes`. Restore strict ordering in `isBefore` and `isAfter`. |
+| [es-toolkit](https://github.com/toss/es-toolkit/tree/bc7eb4fb5ed9cf22b2daa6c8817686c64da62e1a) | 4,916 | Fix denominators in `mean` and `meanBy`. Remove offsets from `sum` and `sumBy`. |
 
-Use Bun 1.5.0, ripgrep 15.2.0 and [llama.cpp b13714](https://github.com/ggml-org/llama.cpp/releases/tag/b13714) on Linux x64. The agent used [Qwen3 4B Instruct Q4_K_M](https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/tree/a06e946bb6b655725eafa393f4a9745d460374c9) with temperature 0 and seed 41. The harness verifies each Git revision. Use clean checkouts.
+These are constrained model-driven repairs on real TypeScript projects. The harness supplies the production directory, limits search to the two target names and restricts edits to arithmetic and identifiers from the task. This tests a particular edit workflow. The bugs are seeded, the models have no shell, and the checks cover selected behavior. Results cannot establish a general coding success rate, full upstream compatibility or agent tool preference.
 
-```sh
-bun install --ignore-scripts --frozen-lockfile
-bun run build
-mkdir -p ../lab
-git clone --branch v5.1.0 --depth 1 https://github.com/expressjs/express ../lab/express
-git clone --branch 3.1.2 --depth 1 https://github.com/pallets/flask ../lab/flask
-git clone --branch v2.32.5 --depth 1 https://github.com/psf/requests ../lab/requests
-curl -fL 'https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/a06e946bb6b655725eafa393f4a9745d460374c9/Qwen3-4B-Instruct-2507-Q4_K_M.gguf' -o ../lab/qwen.gguf
-echo '3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597  ../lab/qwen.gguf' | sha256sum -c -
-llama-server -m ../lab/qwen.gguf -c 8192 -t 4 -np 1 --port 39876 --host 127.0.0.1 --no-cache-prompt
-```
+### Search adapters
 
-With the server running, use a second terminal in the project root.
+All adapters must return both paths and faulty statements. Each tool uses its own retrieval method. The context around a line can help a model or cost extra tokens. Different query choices, including tighter ripgrep filters, can change the ranking.
 
-```sh
-bun benchmarks/tasks.bench.ts > dist/task-results.jsonl
-```
+| Tool | What reaches the model |
+| --- | --- |
+| Latent Context | Code-only MCP `code_explore`, `edit` with the requested statement literal, names, relative paths and numbered matching lines. |
+| ripgrep 15.1.0 | `rg --heading --sort path -n -A 6 -g '*.ts'` against exported function declarations. |
+| [Code Index MCP](https://github.com/johnhuang316/code-index-mcp/tree/543f028442d98109f8835c42e22b13f870b71be7) | `search_code_advanced` with the same declaration pattern, six context lines on each side and compact file and line output. |
+| [ast-grep MCP](https://github.com/ast-grep/ast-grep-mcp/tree/db0ab0969b4f7e69f6a6fc4362313008a5811db1) | `find_code_by_rule` with exact TypeScript function names and whole declarations. Absolute checkout prefixes removed. CLI 0.51.4. |
 
-## Tool performance by project size
+### Accounting and reproduction
 
-The following measurements come from a separate [three-version run](https://github.com/Master0fFate/LatentContext-MCP/actions/runs/51864309643). These measure the tools directly. Their token counts cover response text only. **They exclude the model.**
+Each model ran on its own GitHub-hosted Linux CPU runner. All four methods rotated order on that runner. Each attempt starts a fresh search process. [Setup](coding/setup.sh) pins checkout revisions, model hashes and llama.cpp b13714. The three Q4_K_M models ran at temperature zero with seed 42, four inference threads and a 4,096-token context.
 
-![Linear plots of warm latency, response text and first response time by file count](navigation.svg)
+- Total tokens sum reported input and output on every turn, including repeated or cached input. The models have different tokenizers. The common agent interface excludes native MCP tool definitions.
+- Elapsed time sums individual attempts including initialization, model inference, search, patch validation, tests and retries. It excludes model loading, copying, controls and teardown. Startup and inference can overlap with indexing. Each combination ran once per round. Runner speed and load affect timing.
+- Reproduce via [Coding benchmark](../.github/workflows/coding.yml) in GitHub Actions. For a local Linux run, build with Bun, export `LC_LAB` to an empty scratch directory, run `bash benchmarks/coding/setup.sh qwen`, then follow the workflow's llama-server and `python3 benchmarks/coding/run.py --model qwen` commands. `--validate` runs all adapters and controls without inference. Concatenate the three model JSONL outputs into `benchmarks/coding/results.jsonl` and run `python3 benchmarks/coding/chart.py` to regenerate both graphics.
 
-| Files | Bare rg, warm ms | 4.0 default, warm ms | 4.1.0 callers, warm ms | 4.1.1 callers, warm ms | First 4.1.0 → 4.1.1, ms |
-|---|---:|---:|---:|---:|---:|
-| 24 real | 3.848 | 1.142 | 0.570 | 0.546 | 354 → 363 |
-| 64 | 4.205 | 0.935 | 0.980 | 0.751 | 320 → 264 |
-| 256 | 4.506 | 1.087 | 0.861 | 0.586 | 534 → 356 |
-| 1,024 | 7.789 | 1.939 | 0.613 | 0.506 | 554 → 550 |
-| 2,048 | 10.283 | 2.459 | 0.524 | 0.500 | 650 → 659 |
-| 4,096 | 15.869 | 3.304 | 0.515 | 0.523 | 839 → 825 |
+### Separate measurement of tool discovery
 
-At 4,096 files, callers used 96.7% less time than a fresh ripgrep process after indexing. It returned 19 text tokens versus 65 for bare ripgrep and 267 for ripgrep with ten lines of context. The entire serialized MCP result averaged 91.7 tokens, exceeding bare ripgrep for clients that forward every field. The first bare search took only 18.25 ms. A one-off search can finish long before the first index is ready.
+| Profile | Tools | Input definitions | Raw tools/list | Server instructions |
+| --- | ---: | ---: | ---: | ---: |
+| 4.1.1 full | 11 | 1,535 | 4,190 | 242 |
+| 4.2 full | 11 | 1,647 | 4,302 | 249 |
+| 4.2 code-only | 1 | 304 | 339 | 59 |
 
-At that size, 4.0 returned source and graph context. The closer comparison is 4.1.1 source mode, at 0.554 ms and 145 text tokens. The warm 4.1.1 caller mean trailed 4.1.0 by 0.008 ms. Cold indexing improved at 64 and 256 files, with smaller, mixed changes at other sizes.
+The optional profile reduces input definition tokens by **80.2%** versus the previous full suite by omitting review and memory. The default profile grows by 112 tokens. These cl100k counts describe separate representations. Hosts decide what to send to their model. No discovery savings were added to the agent totals.
 
-### Memory and embeddings
-
-Mean milliseconds across three trials. Each version ran identical workloads, including access logging, with the same FP32 MiniLM files. The session test uses 384 events, 128 summaries and an 8,000-token budget. Dense and filtered ranking use a 128-token budget. Hybrid retrieval checks a semantic match and a 64-token budget.
-
-| Operation | Runs per version | 4.0.0 | 4.1.0 | 4.1.1 |
-|---|---:|---:|---:|---:|
-| Rank 10,000 summaries | 15 | 58.147 | 27.690 | 20.844 |
-| Filter 100,000 summaries to 100 | 30 | 1.576 | 0.912 | 0.726 |
-| Store among 100,000 summaries | 90 | 0.318 | 0.298 | 0.267 |
-| Search 10,000 precomputed vectors | 60 | 5.385 | 5.651 | 5.804 |
-| MiniLM write | 96 | 7.780 | 24.721 | 6.694 |
-| MiniLM hybrid retrieval | 300 | 6.720 | 7.905 | 3.629 |
-| Retrieve from 512 notes | 45 | 58.453 | 6.483 | 6.187 |
-
-The 4.1.0 MiniLM write slowdown reproduced here. The earlier dense and large-index regressions against 4.0 did not reproduce on this runner. Using the same machine and rotating the order, 4.1.1 reduced dense ranking time by 24.7%, MiniLM writes by 72.9% and hybrid retrieval by 54.1% against 4.1.0. Precomputed vector search averaged 2.7% slower, with overlapping trial ranges. Avoid comparing absolute milliseconds to the [earlier report on different hardware](https://github.com/Master0fFate/LatentContext-MCP/tree/v4.1.0/benchmarks).
-
-[Navigation measurements including p95 and full-result tokens](navigation-results.jsonl) · [Memory measurements](memory-results.jsonl)
-
-### Reproduce the version comparison
-
-The [workflow](../.github/workflows/measure.yml) uses a single Linux x64 runner with four AMD EPYC 7763 CPUs, Bun 1.5.0, Node 24.22.3 for v4.0.0 and ripgrep 15.1.0. The order of the three servers rotates by trial. Each gets a new index and a persistent MCP SDK client over stdio. The first request includes launch, handshake and indexing. Source runs after callers on each 4.1 server. Ripgrep launches a fresh process for every search. The OS file cache stays active.
-
-The [fixture](agents.bench.ts) uses 25 distinct queries among the first 32 order/checkout pairs in each generated TypeScript project. The real 24-file v4 source tree uses five hand-checked queries repeated five times per trial. Each method must include the expected definition and caller lines. Extra results are allowed in this tool test. The agent test above grades the final answer more strictly.
-
-From a clean 4.1.1 checkout with Git, jq, curl, Bun, Node and ripgrep available, run
-
-```sh
-git worktree add --detach ../lc40 v4.0.0
-git worktree add --detach ../lc41 v4.1.0
-(cd ../lc40 && bun install --ignore-scripts && bun run build)
-(cd ../lc41 && bun install --frozen-lockfile --ignore-scripts && bun run build)
-bun install --frozen-lockfile --ignore-scripts
-bun run build
-export LATENTCONTEXT_BENCH_MODEL="$PWD/dist/qa-model"
-bun scripts/qa-model.ts "$LATENTCONTEXT_BENCH_MODEL"
-bash benchmarks/compare.sh
-```
-
-Use `bun benchmarks/chart.ts` to redraw both SVGs from the committed results. To plot a new run, replace the matching JSONL files in `benchmarks/` with your `dist/` results first. Keep the two task trials and three version trials separate.
+Run `LC_PREVIOUS=/path/to/old/latentcontext bun benchmarks/coding/profile.ts` with the new build in `dist/`. [Raw discovery data](coding/discovery.jsonl) · [Earlier navigation and memory benchmarks](https://github.com/Master0fFate/LatentContext-MCP/tree/v4.1.1/benchmarks). The earlier 11.6% measured a different navigation task and model.

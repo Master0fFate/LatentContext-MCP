@@ -1,3 +1,4 @@
+import manifest from "../package.json" with { type: "json" };
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import assert from "node:assert/strict";
@@ -85,7 +86,7 @@ try {
                 return [text, text];
             });
         }
-        const versions = process.env.LC_PREVIOUS ? ["4.0.0", "4.1.0", "4.1.1"] : ["4.0.0", "4.1.1"];
+        const versions = process.env.LC_PREVIOUS ? ["4.0.0", "4.1.0", manifest.version] : ["4.0.0", manifest.version];
         const offset = Number(process.env.LC_OFFSET ?? 0) % versions.length;
         for (const version of versions.slice(offset).concat(versions.slice(0, offset))) {
             const legacy = version === "4.0.0";

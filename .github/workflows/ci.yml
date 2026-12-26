@@ -91,5 +91,4 @@ jobs:
           gh release create "$GITHUB_REF_NAME" --verify-tag --latest \
             --title "LatentContext MCP ${GITHUB_REF_NAME} · Standalone" \
             --notes-file "../releases/${GITHUB_REF_NAME}.md" \
-            latentcontext-v* SHA256SUMS ../benchmarks/task-results.jsonl ../benchmarks/navigation-results.jsonl \
-            ../benchmarks/memory-results.jsonl ../benchmarks/navigation.svg ../benchmarks/tasks.svg
+            latentcontext-v* SHA256SUMS ../benchmarks/coding/{results.jsonl,initial.jsonl,discovery.jsonl,agents.svg,report.html}

@@ -4,6 +4,13 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [4.2.0] - 2026-12-26
+
+- Find, search and read UTF-8 project files regardless of suffix. Map custom extensions and filenames to the built-in parsers with `LATENTCONTEXT_EXTENSIONS`.
+- Batch exact definitions with `edit`, narrow by path or literal and request responses as small as 64 tokens.
+- Set `LATENTCONTEXT_CODE_ONLY=1` to expose one tool, defer graph initialization and skip memory startup. The full profile remains the default.
+- Publish two rounds of paired repair attempts with three models, ripgrep and two other MCP servers, with a filterable report and per-turn usage.
+
 ## [4.1.1] - 2026-12-25
 
 - Skip impossible duplicate matches using an exact term overlap bound. Store single postings directly, reuse the ID collator and compare ISO timestamps directly.
@@ -174,6 +181,7 @@ release. Tool names and schemas from 2.x are unchanged.
 
 - Storage isolation and stdio hardening.
 
+[4.2.0]: https://github.com/Master0fFate/LatentContext-MCP/compare/v4.1.1...v4.2.0
 [4.1.1]: https://github.com/Master0fFate/LatentContext-MCP/compare/v4.1.0...v4.1.1
 [4.1.0]: https://github.com/Master0fFate/LatentContext-MCP/compare/v4.0.0...v4.1.0
 [4.0.0]: https://github.com/Master0fFate/LatentContext-MCP/compare/v3.0.0...v4.0.0

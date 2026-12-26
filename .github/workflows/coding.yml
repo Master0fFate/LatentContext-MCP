@@ -1,7 +1,5 @@
 name: Coding benchmark
 on:
-  push:
-    branches: [v4.2]
   workflow_dispatch:
 permissions:
   contents: read

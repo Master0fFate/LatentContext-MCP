@@ -14,7 +14,7 @@
         "benchmark:scale": "bun benchmarks/scale.bench.ts",
         "benchmark:model": "bun benchmarks/model.bench.ts",
         "benchmark:navigation": "bun benchmarks/agents.bench.ts",
-        "benchmark:agents": "bun benchmarks/tasks.bench.ts"
+        "benchmark:agents": "python3 benchmarks/coding/run.py"
     },
     "repository": {
         "type": "git",

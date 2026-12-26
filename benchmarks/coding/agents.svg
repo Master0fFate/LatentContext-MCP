@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="488" viewBox="0 0 1120 488" role="img" aria-label="Two-file repairs · 3 models   /   2 repositories   /   48 attempts">
+<rect x="1" y="1" width="1118" height="486" rx="18" fill="#080808" stroke="#333"/>
+<g font-family="Geist, Inter, Arial, sans-serif">
+<text x="32" y="54" text-anchor="start" fill="#f5f5f5" font-weight="600" font-size="30">Two-file repairs</text>
+<text x="1086" y="51" text-anchor="end" fill="#ababab" font-weight="400" font-size="17">3 models   /   2 repositories   /   48 attempts</text>
+<path d="M1 83H1119M1 419H1119" stroke="#383838"/>
+<text x="33" y="125" text-anchor="start" fill="#f5f5f5" font-weight="500" font-size="18">Search tool</text>
+<text x="1036" y="125" text-anchor="middle" fill="#f5f5f5" font-weight="500" font-size="18">Passed</text>
+<g transform="translate(42.00 172)" fill="#51e1b5" stroke="#080808" stroke-width="1.5"><circle r="7"/></g>
+<text x="63" y="178" text-anchor="start" fill="#f5f5f5" font-weight="500" font-size="18">Latent Context</text>
+<text x="1036" y="178" text-anchor="middle" fill="#f5f5f5" font-weight="400" font-size="18" font-family="Geist Mono, SFMono-Regular, Consolas, monospace">6/12</text>
+<g transform="translate(42.00 232)" fill="#64afff" stroke="#080808" stroke-width="1.5"><rect x="-6" y="-6" width="12" height="12" rx="1"/></g>
+<text x="63" y="238" text-anchor="start" fill="#f5f5f5" font-weight="500" font-size="18">ripgrep</text>
+<text x="1036" y="238" text-anchor="middle" fill="#f5f5f5" font-weight="400" font-size="18" font-family="Geist Mono, SFMono-Regular, Consolas, monospace">6/12</text>
+<g transform="translate(42.00 292)" fill="#ffbc57" stroke="#080808" stroke-width="1.5"><path d="M0 -9 L9 0 0 9 -9 0Z"/></g>
+<text x="63" y="298" text-anchor="start" fill="#f5f5f5" font-weight="500" font-size="18">Code Index MCP</text>
+<text x="1036" y="298" text-anchor="middle" fill="#f5f5f5" font-weight="400" font-size="18" font-family="Geist Mono, SFMono-Regular, Consolas, monospace">7/12</text>
+<g transform="translate(42.00 352)" fill="#c19aff" stroke="#080808" stroke-width="1.5"><path d="M0 -8 L8 7 -8 7Z"/></g>
+<text x="63" y="358" text-anchor="start" fill="#f5f5f5" font-weight="500" font-size="18">ast-grep MCP</text>
+<text x="1036" y="358" text-anchor="middle" fill="#f5f5f5" font-weight="400" font-size="18" font-family="Geist Mono, SFMono-Regular, Consolas, monospace">7/12</text>
+<text x="267" y="125" text-anchor="start" fill="#f5f5f5" font-weight="500" font-size="18">Model tokens</text>
+<path d="M267 146V371" stroke="#303030" stroke-dasharray="3 4"/>
+<text x="267" y="394" text-anchor="middle" fill="#ababab" font-weight="400" font-size="14" font-family="Geist Mono, SFMono-Regular, Consolas, monospace">0</text>
+<path d="M323 146V371" stroke="#303030" stroke-dasharray="3 4"/>
+<text x="323" y="394" text-anchor="middle" fill="#ababab" font-weight="400" font-size="14" font-family="Geist Mono, SFMono-Regular, Consolas, monospace">2,000</text>
+<path d="M379 146V371" stroke="#303030" stroke-dasharray="3 4"/>
+<text x="379" y="394" text-anchor="middle" fill="#ababab" font-weight="400" font-size="14" font-family="Geist Mono, SFMono-Regular, Consolas, monospace">4,000</text>
+<path d="M435 146V371" stroke="#303030" stroke-dasharray="3 4"/>
+<text x="435" y="394" text-anchor="middle" fill="#ababab" font-weight="400" font-size="14" font-family="Geist Mono, SFMono-Regular, Consolas, monospace">6,000</text>
+<path d="M491 146V371" stroke="#303030" stroke-dasharray="3 4"/>
+<text x="491" y="394" text-anchor="middle" fill="#ababab" font-weight="400" font-size="14" font-family="Geist Mono, SFMono-Regular, Consolas, monospace">8,000</text>
+<path d="M267 172h224" stroke="#212121" stroke-width="3"/>
+<path d="M267 172H399.36" stroke="#51e1b5" stroke-width="3" stroke-linecap="round"/>
+<g transform="translate(399.36 172)" fill="#51e1b5" stroke="#080808" stroke-width="1.5"><circle r="7"/></g>
+<text x="587" y="178" text-anchor="end" fill="#51e1b5" font-weight="500" font-size="18" font-family="Geist Mono, SFMono-Regular, Consolas, monospace">4,727</text>
+<path d="M267 232h224" stroke="#212121" stroke-width="3"/>
+<path d="M267 232H437.21" stroke="#64afff" stroke-width="3" stroke-linecap="round"/>
+<g transform="translate(437.21 232)" fill="#64afff" stroke="#080808" stroke-width="1.5"><rect x="-6" y="-6" width="12" height="12" rx="1"/></g>
+<text x="587" y="238" text-anchor="end" fill="#64afff" font-weight="500" font-size="18" font-family="Geist Mono, SFMono-Regular, Consolas, monospace">6,079</text>
+<path d="M267 292h224" stroke="#212121" stroke-width="3"/>
+<path d="M267 292H479.86" stroke="#ffbc57" stroke-width="3" stroke-linecap="round"/>
+<g transform="translate(479.86 292)" fill="#ffbc57" stroke="#080808" stroke-width="1.5"><path d="M0 -9 L9 0 0 9 -9 0Z"/></g>
+<text x="587" y="298" text-anchor="end" fill="#ffbc57" font-weight="500" font-size="18" font-family="Geist Mono, SFMono-Regular, Consolas, monospace">7,602</text>
+<path d="M267 352h224" stroke="#212121" stroke-width="3"/>
+<path d="M267 352H431.84" stroke="#c19aff" stroke-width="3" stroke-linecap="round"/>
+<g transform="translate(431.84 352)" fill="#c19aff" stroke="#080808" stroke-width="1.5"><path d="M0 -8 L8 7 -8 7Z"/></g>
+<text x="587" y="358" text-anchor="end" fill="#c19aff" font-weight="500" font-size="18" font-family="Geist Mono, SFMono-Regular, Consolas, monospace">5,887</text>
+<text x="634" y="125" text-anchor="start" fill="#f5f5f5" font-weight="500" font-size="18">Elapsed time (s)</text>
+<path d="M634 146V371" stroke="#303030" stroke-dasharray="3 4"/>
+<text x="634" y="394" text-anchor="middle" fill="#ababab" font-weight="400" font-size="14" font-family="Geist Mono, SFMono-Regular, Consolas, monospace">0</text>
+<path d="M690 146V371" stroke="#303030" stroke-dasharray="3 4"/>
+<text x="690" y="394" text-anchor="middle" fill="#ababab" font-weight="400" font-size="14" font-family="Geist Mono, SFMono-Regular, Consolas, monospace">25</text>
+<path d="M746 146V371" stroke="#303030" stroke-dasharray="3 4"/>
+<text x="746" y="394" text-anchor="middle" fill="#ababab" font-weight="400" font-size="14" font-family="Geist Mono, SFMono-Regular, Consolas, monospace">50</text>
+<path d="M802 146V371" stroke="#303030" stroke-dasharray="3 4"/>
+<text x="802" y="394" text-anchor="middle" fill="#ababab" font-weight="400" font-size="14" font-family="Geist Mono, SFMono-Regular, Consolas, monospace">75</text>
+<path d="M858 146V371" stroke="#303030" stroke-dasharray="3 4"/>
+<text x="858" y="394" text-anchor="middle" fill="#ababab" font-weight="400" font-size="14" font-family="Geist Mono, SFMono-Regular, Consolas, monospace">100</text>
+<path d="M634 172h224" stroke="#212121" stroke-width="3"/>
+<path d="M634 172H765.14" stroke="#51e1b5" stroke-width="3" stroke-linecap="round"/>
+<g transform="translate(765.14 172)" fill="#51e1b5" stroke="#080808" stroke-width="1.5"><circle r="7"/></g>
+<text x="954" y="178" text-anchor="end" fill="#51e1b5" font-weight="500" font-size="18" font-family="Geist Mono, SFMono-Regular, Consolas, monospace">58.54</text>
+<path d="M634 232h224" stroke="#212121" stroke-width="3"/>
+<path d="M634 232H781.91" stroke="#64afff" stroke-width="3" stroke-linecap="round"/>
+<g transform="translate(781.91 232)" fill="#64afff" stroke="#080808" stroke-width="1.5"><rect x="-6" y="-6" width="12" height="12" rx="1"/></g>
+<text x="954" y="238" text-anchor="end" fill="#64afff" font-weight="500" font-size="18" font-family="Geist Mono, SFMono-Regular, Consolas, monospace">66.03</text>
+<path d="M634 292h224" stroke="#212121" stroke-width="3"/>
+<path d="M634 292H843.07" stroke="#ffbc57" stroke-width="3" stroke-linecap="round"/>
+<g transform="translate(843.07 292)" fill="#ffbc57" stroke="#080808" stroke-width="1.5"><path d="M0 -9 L9 0 0 9 -9 0Z"/></g>
+<text x="954" y="298" text-anchor="end" fill="#ffbc57" font-weight="500" font-size="18" font-family="Geist Mono, SFMono-Regular, Consolas, monospace">93.34</text>
+<path d="M634 352h224" stroke="#212121" stroke-width="3"/>
+<path d="M634 352H794.25" stroke="#c19aff" stroke-width="3" stroke-linecap="round"/>
+<g transform="translate(794.25 352)" fill="#c19aff" stroke="#080808" stroke-width="1.5"><path d="M0 -8 L8 7 -8 7Z"/></g>
+<text x="954" y="358" text-anchor="end" fill="#c19aff" font-weight="500" font-size="18" font-family="Geist Mono, SFMono-Regular, Consolas, monospace">71.54</text>
+<text x="32" y="460" text-anchor="start" fill="#ababab" font-weight="400" font-size="17">Totals include retries and failed repairs.</text>
+<text x="1086" y="460" text-anchor="end" fill="#ababab" font-weight="400" font-size="17">Each pass requires both fixes.</text>
+</g></svg>

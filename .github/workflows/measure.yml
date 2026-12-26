@@ -1,4 +1,4 @@
-name: Benchmark patch
+name: Historical 4.1.1 benchmark
 on:
   workflow_dispatch:
 permissions:
@@ -10,6 +10,7 @@ jobs:
       - uses: actions/checkout@v5
         with:
           path: patch
+          ref: v4.1.1
           persist-credentials: false
       - uses: actions/checkout@v5
         with:
