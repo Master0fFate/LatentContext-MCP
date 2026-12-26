@@ -1,5 +1,6 @@
 import { buildParser } from "./parsers.js";
-import { join, resolve } from "node:path";
+import { runtimeKey } from "../src/native.js";
+import { basename, join, resolve } from "node:path";
 import { readFileSync, readdirSync } from "node:fs";
 
 // The ORT loader constructs a dynamic path. Bundle the matching platform
@@ -11,6 +12,7 @@ const imports = files.map((name, i) =>
     `import file${i} from ${JSON.stringify(join(bin, name))} with {type:"file"};`).join("\n");
 const assets = files.map((name, i) => `[${JSON.stringify(name)}, file${i}]`).join(",");
 const native = Bun.argv.includes("--wasm-only") ? null : await buildParser();
+const key = native && runtimeKey([{name: basename(native), data: readFileSync(native)}]);
 await Bun.build({
     target: "bun",
     entrypoints: ["src/index.ts", "src/code-worker.ts"],
@@ -19,7 +21,7 @@ await Bun.build({
         name: "embed-runtimes",
         setup(build) {
             if (native) build.onLoad({filter: /[/\\]parser-asset\.ts$/}, () => ({
-                contents: `import parserAsset from ${JSON.stringify(native)} with { type: "file" }; export { parserAsset };`,
+                contents: `import parserAsset from ${JSON.stringify(native)} with { type: "file" }; export { parserAsset }; export const parserKey = ${JSON.stringify(key)};`,
                 loader: "js",
             }));
             build.onLoad({filter: /onnxruntime-node[/\\]dist[/\\]binding\.js$/}, ({path}) => {

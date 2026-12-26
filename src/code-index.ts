@@ -195,9 +195,8 @@ export class CodeIndex {
         this.rescan = false;
         this.dirty.clear();
         const startedAt = performance.now();
-        const scan = scanInWorker(this.root, MAX_FILES);
         if (this.scanning) prepareParser();
-        const { files, dirs } = await scan;
+        const { files, dirs } = await scanInWorker(this.root, MAX_FILES);
         this.scanning = false;
         if (this.closed) return;
         const seen = new Set<string>();

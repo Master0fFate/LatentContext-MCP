@@ -11,7 +11,7 @@ BIN = Path(os.environ.get("LC_BINARY", "dist/latentcontext")).resolve()
 
 
 class Server:
-    def __init__(self, tool, root, code_only=True):
+    def __init__(self, tool, root, code_only=True, isolate_temp=False):
         self.data = tempfile.TemporaryDirectory()
         temp = self.data.name
         env = dict(
@@ -24,6 +24,8 @@ class Server:
             LATENTCONTEXT_CODE_ONLY=str(int(code_only)),
             PATH=str(LAB / "bin") + os.pathsep + os.environ["PATH"],
         )
+        if isolate_temp:
+            env.update(TMPDIR=temp, TEMP=temp, TMP=temp)
         cmd = {
             "latent": [BIN],
             "index": [LAB / "env/bin/code-index-mcp", "--project-path", root],

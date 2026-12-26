@@ -3,15 +3,21 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, w
 import { homedir } from "node:os";
 import { join } from "node:path";
 
+export function runtimeKey(files: {name: string; data: Uint8Array}[]): string {
+    const hash = createHash("sha256");
+    for (const {name, data} of files) hash.update(name).update(data);
+    return hash.digest("hex");
+}
+
 // A platform loader needs the shared libraries next to the Node-API addon.
 // Publish a complete, private directory atomically so concurrent MCP hosts
 // never try to load a partly written DLL. Never load from the indexed repo.
-export function installRuntime(files: [string, string][]) {
+export function installRuntime(files: [string, string][], key?: string) {
     const bytes = files.map(([name, path]) => ({ name, data: readFileSync(path) }));
-    const hash = createHash("sha256");
-    for (const { name, data } of bytes) hash.update(name).update(data);
     const cache = join(homedir(), ".cache", "latentcontext");
-    const dir = join(cache, hash.digest("hex"));
+    // The standalone build can precompute the directory key. Always check
+    // the installed file against the embedded bytes, even on a cache hit.
+    const dir = join(cache, key ?? runtimeKey(bytes));
     if (!existsSync(dir)) {
         mkdirSync(cache, {recursive: true, mode: 0o700});
         const staging = mkdtempSync(join(cache, "runtime-"));

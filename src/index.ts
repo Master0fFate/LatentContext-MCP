@@ -2,7 +2,7 @@
 
 import { spawn } from "node:child_process";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import { closeCodeIndexes, codeOnly, codeIndexEnabled, warmCodeIndexes } from "./code-workspace.js";
+import { closeCodeIndexes, codeOnly, codeIndexEnabled, prepareFreshProject, warmCodeIndexes } from "./code-workspace.js";
 import { getConfigSource, loadConfig } from "./config.js";
 import { closeDatabase, initDatabase } from "./database.js";
 import { captureProcessOutput, initLogFile, log, setLogSink } from "./logger.js";
@@ -49,6 +49,8 @@ async function main(): Promise<void> {
     const protocolStdout = captureProcessOutput();
     log("info", `Config source: ${getConfigSource() ?? "defaults/env"}`);
     log("info", `Data directory: ${config.storage.dataDir}`);
+
+    prepareFreshProject();
 
     // Code-only processes never open or rotate the memory database.
     try {

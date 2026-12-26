@@ -70,3 +70,42 @@ jobs:
           path: dist/${{ matrix.target }}.jsonl
           if-no-files-found: warn
           retention-days: 10
+
+  source:
+    name: Compare full indexing and function bodies
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      LC_LAB: dist/lab
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: false
+      - name: Build Latent Context and install pinned Code Index MCP
+        run: |
+          bun install --ignore-scripts --frozen-lockfile
+          bun run build
+          bun -e 'const os = require("node:os"); console.log(os.release(), os.cpus()[0].model, os.availableParallelism(), os.totalmem())'
+          peer=$(PYTHONPATH=benchmarks/coding python -c "from deep import PEER; print(PEER)")
+          git init -q "$LC_LAB/code-index-mcp"
+          git -C "$LC_LAB/code-index-mcp" fetch -q --depth=1 https://github.com/johnhuang316/code-index-mcp.git "$peer"
+          git -C "$LC_LAB/code-index-mcp" checkout -q --detach FETCH_HEAD
+          uv venv --python 3.12 "$LC_LAB/env"
+          uv pip install --python "$LC_LAB/env/bin/python" "$LC_LAB/code-index-mcp" 'mcp==1.30.0'
+      - name: Alternate servers and verify every returned source line
+        run: |
+          set -o pipefail
+          python benchmarks/coding/deep.py --root dist/repos --fetch | tee dist/deep.jsonl
+          test "$(wc -l < dist/deep.jsonl)" -eq 48
+      - uses: actions/upload-artifact@v6
+        with:
+          name: graph-deep
+          path: dist/deep.jsonl
+          if-no-files-found: error
+          retention-days: 10

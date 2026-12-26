@@ -2,7 +2,7 @@ import { dlopen, suffix, type Pointer } from "bun:ffi";
 import { join } from "node:path";
 import type { LanguageId } from "./code-languages.js";
 import { installRuntime } from "./native.js";
-import { parserAsset } from "./parser-asset.js";
+import { parserAsset, parserKey } from "./parser-asset.js";
 
 let path: string | null | undefined;
 export function parserPath(): string | null {
@@ -10,7 +10,7 @@ export function parserPath(): string | null {
     if (!parserAsset || process.env.LATENTCONTEXT_WASM_ONLY === "1") return null;
     try {
         const name = "latent-parser." + suffix;
-        return path = join(installRuntime([[name, parserAsset]]), name);
+        return path = join(installRuntime([[name, parserAsset]], parserKey), name);
     } catch {
         // A read-only home or a restricted environment still supports WASM.
         return path = null;

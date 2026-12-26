@@ -1,5 +1,7 @@
-// bun benchmarks/detection.ts /path/to/checkout [...]
+// bun benchmarks/detection.ts [--native] /path/to/checkout [...]
 // Compare the same bytes with their usual grammar and with no filename hints.
+import { suffix } from "bun:ffi";
+import { nativeBatch } from "../src/code-native.js";
 import { copyFileSync, mkdtempSync, rmSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
@@ -8,10 +10,19 @@ import { parseSource } from "../src/code-parser.js";
 import { scanTree } from "../src/code-scan.js";
 import { parseFiles } from "../src/code-worker.js";
 
-if (process.argv.length < 3 || process.env.LATENTCONTEXT_EXTENSIONS) {
+const projects = process.argv.slice(2);
+const native = projects[0] === "--native";
+if (native) projects.shift();
+const library = native ? resolve("dist/native/latent-parser." + suffix) : null;
+if (library) {
+    const batch = nativeBatch(library);
+    if (!batch) throw Error("Build the native parsers before using --native.");
+    batch.close();
+}
+if (projects.length === 0 || process.env.LATENTCONTEXT_EXTENSIONS) {
     throw Error("Provide project directories and unset LATENTCONTEXT_EXTENSIONS.");
 }
-for (const project of process.argv.slice(2)) {
+for (const project of projects) {
     const root = resolve(project);
     const dir = mkdtempSync(join(tmpdir(), "lc-mask-"));
     const misses: string[] = [];
@@ -24,7 +35,7 @@ for (const project of process.argv.slice(2)) {
             const original = await parseSource(lang, readFileSync(source, "utf8"));
             const masked = String(files++);
             copyFileSync(source, join(dir, masked));
-            const [detected] = await parseFiles(dir, [{path: masked}]);
+            const [detected] = await parseFiles(dir, [{path: masked}], library);
             const remaining = new Set((detected?.symbols ?? []).map(([name, , line]) => line + ":" + name));
             const keys = new Set(original.symbols.map(([name, , line]) => line + ":" + name));
             expected += keys.size;
