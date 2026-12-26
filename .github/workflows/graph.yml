@@ -6,7 +6,7 @@ on:
       suite:
         description: Benchmark suite
         type: choice
-        options: [all, cold, restart]
+        options: [all, cold, restart, sessions]
         default: all
 
 permissions:
@@ -65,14 +65,14 @@ jobs:
             )
           done
       - name: Rotate builds and verify every graph
-        if: inputs.suite != 'restart'
+        if: inputs.suite == 'all' || inputs.suite == 'cold'
         run: |
           exe=latentcontext
           if [[ "$RUNNER_OS" == Windows ]]; then exe+=".exe"; fi
           python benchmarks/coding/graph.py --root dist/repos --fetch --require-native --trials 18 --direct-trials 12 \
             --output "dist/$TARGET.jsonl" "dist/4.2.3/$exe" "dist/4.2.4/$exe" "dist/$exe"
       - uses: actions/upload-artifact@v6
-        if: always() && inputs.suite != 'restart'
+        if: always() && (inputs.suite == 'all' || inputs.suite == 'cold')
         with:
           name: graph-${{ matrix.target }}
           path: dist/${{ matrix.target }}.jsonl
@@ -80,22 +80,37 @@ jobs:
           retention-days: 10
 
       - name: Verify snapshot restarts and measure Linux CPU time and peak memory
-        if: inputs.suite != 'cold'
+        if: inputs.suite == 'all' || inputs.suite == 'restart'
         run: |
           exe=latentcontext
           if [[ "$RUNNER_OS" == Windows ]]; then exe+=".exe"; fi
           python benchmarks/coding/restart.py --root dist/repos --fetch --trials 12 --output "dist/restart-$TARGET.jsonl" \
             "dist/4.2.3/$exe" "dist/4.2.4/$exe" "dist/$exe"
       - uses: actions/upload-artifact@v6
-        if: inputs.suite != 'cold'
+        if: inputs.suite == 'all' || inputs.suite == 'restart'
         with:
           name: graph-restart-${{ matrix.target }}
           path: dist/restart-${{ matrix.target }}.jsonl
           if-no-files-found: error
           retention-days: 10
 
+      - name: Exercise 72 requests across 32 files per cached session
+        if: inputs.suite == 'all' || inputs.suite == 'sessions'
+        run: |
+          exe=latentcontext
+          if [[ "$RUNNER_OS" == Windows ]]; then exe+=".exe"; fi
+          python benchmarks/coding/sessions.py --root dist/repos --fetch --trials 12 --output "dist/sessions-$TARGET.jsonl" \
+            "dist/4.2.3/$exe" "dist/4.2.4/$exe" "dist/$exe"
+      - uses: actions/upload-artifact@v6
+        if: inputs.suite == 'all' || inputs.suite == 'sessions'
+        with:
+          name: graph-sessions-${{ matrix.target }}
+          path: dist/sessions-${{ matrix.target }}.jsonl
+          if-no-files-found: error
+          retention-days: 10
+
   source:
-    if: inputs.suite != 'restart'
+    if: inputs.suite == 'all' || inputs.suite == 'cold'
     name: Compare full indexing and function bodies
     runs-on: ubuntu-latest
     timeout-minutes: 45

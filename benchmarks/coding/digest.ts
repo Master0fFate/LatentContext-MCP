@@ -68,6 +68,37 @@ function normalize(bytes: Buffer): Legacy {
     return {files, skipped: data.skipped};
 }
 
+// Sample across the sorted vocabulary, independently of worker completion
+// order. Require unique definitions in different files and keep even the
+// busiest name below the 40-site truncation limit of the callers view.
+function sample(files: Legacy["files"]): [string, string][] {
+    const defs = new Map<string, string | null>();
+    const counts = new Map<string, number>();
+    for (const [path, , , , symbols, refs] of files) {
+        for (const [name] of symbols) defs.set(name, defs.has(name) ? null : path);
+        for (const [name] of refs) counts.set(name, (counts.get(name) ?? 0) + 1);
+    }
+    const names = [...defs.keys()].filter(name => {
+        const count = counts.get(name) ?? 0;
+        return defs.get(name) && count > 0 && count <= 28 && /^[a-zA-Z][a-zA-Z0-9_]+$/.test(name);
+    }).sort();
+    const used = new Set<string>();
+    const queries: [string, string][] = [];
+    for (let i = 0; i < 32; i++) {
+        const start = Math.floor(i * names.length / 32);
+        for (let j = 0; j < names.length; j++) {
+            const name = names[(start + j) % names.length];
+            const path = defs.get(name)!;
+            if (used.has(path)) continue;
+            queries.push([name, path]);
+            used.add(path);
+            break;
+        }
+    }
+    assert.equal(queries.length, 32);
+    return queries;
+}
+
 const {files, skipped} = normalize(readFileSync(process.argv[2]));
 const hash = createHash("sha256");
 let definitions = 0, references = 0;
@@ -81,4 +112,5 @@ hash.update(JSON.stringify(skipped.map(x => x.path).sort()));
 console.log(JSON.stringify({
     graphSha256: hash.digest("hex"), references, definitions,
     files: files.length, skipped: skipped.length,
+    queries: process.argv.includes("--sample") ? sample(files) : undefined,
 }));
