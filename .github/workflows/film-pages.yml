@@ -1,0 +1,62 @@
+name: Film on GitHub Pages
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'media/watch/**'
+      - 'media/latentcontext-v4.2.5.webp'
+      - '.github/workflows/film-pages.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    if: github.repository == 'Master0fFate/LatentContext-MCP' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: media
+      - name: Build the player from the verified v4.2.5 assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir _site
+          cp -R media/watch/. _site/
+          cp media/latentcontext-v4.2.5.webp _site/cover.webp
+          cd _site
+          gh release download v4.2.5 --repo "$GITHUB_REPOSITORY" \
+            --pattern LatentContext.mp4 --pattern indexing-v4.2.5.html
+          sha256sum --check <<'DIGESTS'
+          61d2b472e9b79d3c1949cc2b0138e9fac953c3ff68e529001396f27e57b8848e  LatentContext.mp4
+          5517ccfb664adaf37e765854978fee701c148802b100dcecd580806bcb416b63  indexing-v4.2.5.html
+          DIGESTS
+          mv indexing-v4.2.5.html data.html
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: _site
+
+  deploy:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - name: Publish the player
+        id: publish
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

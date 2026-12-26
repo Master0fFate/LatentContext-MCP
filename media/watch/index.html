@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='%236dfbd1' stroke-width='2' d='m2 7 10-5 10 5-10 5Z M2 12l10 5 10-5 M2 17l10 5 10-5'/%3E%3C/svg%3E">
+<title>LatentContext v4.2.5 · Demo and benchmarks</title>
+<meta name="description" content="Watch LatentContext follow a call through Prettier and compare restart times, token use and coding tasks in 65 seconds.">
+<meta property="og:title" content="LatentContext · Demo and benchmarks">
+<meta property="og:description" content="See code search and real agent benchmarks in 65 seconds.">
+<meta property="og:url" content="https://master0ffate.github.io/LatentContext-MCP/">
+<meta property="og:image" content="https://master0ffate.github.io/LatentContext-MCP/cover.webp">
+<meta property="og:image:alt" content="LatentContext — Code search built for agents">
+<meta property="og:image:width" content="1600">
+<meta property="og:image:height" content="900">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://master0ffate.github.io/LatentContext-MCP/">
+<link rel="stylesheet" href="screen.css">
+</head>
+<body>
+<svg width="0" height="0" aria-hidden="true" class="icons">
+ <symbol id="layers" viewBox="0 0 24 24"><path d="m2 7 10-5 10 5-10 5Z M2 12l10 5 10-5 M2 17l10 5 10-5"/></symbol>
+ <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+ <symbol id="triangle" viewBox="0 0 24 24"><path d="M5 3v18l15-9Z" fill="currentColor" stroke-width="1.2"/></symbol>
+ <symbol id="pause" viewBox="0 0 24 24"><path d="M7 4v16m10-16v16" stroke-width="4"/></symbol>
+ <symbol id="audio" viewBox="0 0 24 24"><path d="M10 4 5.6 9H2v6h3.6l4.4 5z M14 8q4 4 0 8m3-11q7.2 7 0 14"/></symbol>
+ <symbol id="silent" viewBox="0 0 24 24"><path d="M10 4 5.6 9H2v6h3.6l4.4 5z M16 9l6 6m0-6-6 6"/></symbol>
+ <symbol id="wide" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5"/></symbol>
+ <symbol id="exit" viewBox="0 0 24 24"><path d="M9 4v5H4m16 0h-5V4m0 16v-5h5M4 15h5v5"/></symbol>
+ <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5 M4 15v5h16v-5"/></symbol>
+ <symbol id="home" viewBox="0 0 24 24"><path d="M4 4v16M20 4 7 12l13 8Z"/></symbol>
+</svg>
+<main>
+<header>
+ <h1><svg aria-hidden="true"><use href="#layers"/></svg>LatentContext <span>v4.2.5</span></h1>
+ <nav aria-label="Project links">
+  <a href="data.html" target="_blank" rel="noopener"><span>Benchmark</span><span> data</span><svg aria-hidden="true"><use href="#arrow"/></svg></a>
+  <a href="https://github.com/Master0fFate/LatentContext-MCP" target="_blank" rel="noopener">GitHub <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+ </nav>
+</header>
+<noscript>Use the video controls to watch the film, or <a href="https://github.com/Master0fFate/LatentContext-MCP/releases/download/v4.2.5/LatentContext.mp4">download the MP4</a>.</noscript>
+<div id="stage">
+<section id="cinema" aria-label="LatentContext release film">
+ <div id="screen">
+  <video id="film" controls preload="metadata" poster="cover.webp" playsinline aria-label="LatentContext. A 65 second film with music and on-screen text" aria-describedby="summary" src="LatentContext.mp4"></video>
+  <button id="start" type="button" aria-label="Play the 65-second LatentContext demo"></button>
+  <div role="alert" id="missing" hidden>Unable to play the video. <a href="https://github.com/Master0fFate/LatentContext-MCP/releases/download/v4.2.5/LatentContext.mp4">Download the MP4 from GitHub</a>.</div>
+ </div>
+ <div id="controls" aria-label="Playback controls">
+  <button aria-label="Play" title="Play or pause (space)" type="button" id="play"><svg><use href="#triangle"/></svg></button>
+  <output id="clock" aria-live="off">0:00</output>
+  <div class="scrub">
+   <canvas id="wave" aria-hidden="true"></canvas>
+   <input type="range" id="timeline" value="0" min="0" max="65" step="0.05" aria-label="Seek in the film">
+   <output id="hover" aria-hidden="true" hidden></output>
+  </div>
+  <span id="duration">1:05</span>
+  <button aria-label="Mute" title="Toggle audio (M)" id="mute" type="button"><svg><use href="#audio"/></svg></button>
+  <button aria-label="Full screen" title="Toggle full screen (F)" id="full" type="button"><svg><use href="#wide"/></svg></button>
+ </div>
+</section>
+<aside aria-label="Chapters">
+ <h2>Chapters</h2>
+ <ol id="chapters"></ol>
+</aside>
+</div>
+<div class="detail">
+ <div>
+  <h2 id="now">LatentContext</h2>
+  <p id="summary">Trace a call through Prettier, then compare startup time, token use and task results.</p>
+ </div>
+ <div class="actions">
+ <a href="https://github.com/Master0fFate/LatentContext-MCP/releases/download/v4.2.5/LatentContext.mp4"><svg aria-hidden="true"><use href="#download"/></svg>Save MP4</a>
+ <a href="https://github.com/Master0fFate/LatentContext-MCP/releases/tag/v4.2.5" target="_blank" rel="noopener">Get the MCP<svg aria-hidden="true"><use href="#arrow"/></svg></a>
+ </div>
+</div>
+<details>
+ <summary>Transcript and credits</summary>
+ <section id="copy" aria-label="Visual transcript"></section>
+ <p>The search field and 3D layout illustrate MCP replies from <a href="https://github.com/prettier/prettier/blob/4ff5dc540fa09b25fb0c02709d227af5ca53cfbf/src/main/core.js#L314-L356">Prettier</a>. The <a href="data.html">benchmarks</a> include each recorded run and the test conditions. The <a href="https://github.com/Master0fFate/LatentContext-MCP/blob/v4.2.5/benchmarks/graph-v4.2.5.md">full report</a> covers exceptions and limitations.</p>
+ <p>Made with <a href="https://github.com/Leonxlnx/cinetic">Cinetic</a> and Geist. The score combines <a href="https://archive.org/details/PhoenixRises">“Phoenix Rise” by Sounds Like Shavon and Selected Silence</a> and a drum break from <a href="https://archive.org/details/TripTrapTrickyTrackHackySackSmack">“TripTrapTrickyTrack” by sunsonjon at SaintBeatStudios</a>. Both recordings are listed under <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0 1.0</a>. The edit runs at 168 BPM.</p>
+ <p>Geist and Geist Mono are distributed under the <a href="fonts/OFL.txt">SIL Open Font License</a>.</p>
+</details>
+</main>
+<script src="chapters.js"></script>
+<script src="player.js"></script>
+</body>
+</html>
