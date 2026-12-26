@@ -99,6 +99,17 @@ async function run<T>(task: WorkerTask): Promise<T> {
     }
 }
 
+// A saved graph still needs a filesystem scan. Start one idle worker while
+// the database opens, without reading any project files or loading a parser.
+export function prepareScanWorker(): void {
+    if (slots.length || POOL_SIZE === 1) return;
+    try {
+        release(spawn());
+    } catch (error) {
+        log("debug", "Could not start scan worker early", error);
+    }
+}
+
 export function scanInWorker(root: string, maxFiles: number, candidates?: { scope: string; names: string[] }): Promise<ScanResult> {
     return run<ScanResult>({ kind: "scan", root, maxFiles, candidates });
 }

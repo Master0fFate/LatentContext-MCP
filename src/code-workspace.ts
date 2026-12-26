@@ -6,7 +6,7 @@ import type { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { RootsListChangedNotificationSchema } from "@modelcontextprotocol/sdk/types.js";
 import { exactMatches } from "./code-explore.js";
 import { CodeIndex } from "./code-index.js";
-import { prepareParser, shutdownPool } from "./code-pool.js";
+import { prepareParser, prepareScanWorker, shutdownPool } from "./code-pool.js";
 import { getConfig } from "./config.js";
 import { log } from "./logger.js";
 
@@ -32,13 +32,13 @@ export function codeIndexEnabled(env: NodeJS.ProcessEnv = process.env): boolean 
     return value !== "0" && value !== "false" && value !== "off" && value !== "no";
 }
 
-// A known project and no snapshots means the first scan will need a parser.
-// Start loading the embedded library alongside database and protocol setup.
-// File traversal still waits for the host to initialize and supply its roots.
-export function prepareFreshProject(): void {
-    if (codeOnly() || !codeIndexEnabled() || existsSync(join(getConfig().storage.dataDir, "code-index"))) return;
+// Start the first worker alongside database and protocol setup when we know
+// a project is available. Wait for the host to initialize before reading it.
+export function prepareProject(): void {
+    if (codeOnly() || !codeIndexEnabled()) return;
     if (process.env[CODE_ROOT_ENV]?.trim() || PROJECT_MARKERS.some(marker => existsSync(join(process.cwd(), marker)))) {
-        prepareParser();
+        if (existsSync(join(getConfig().storage.dataDir, "code-index"))) prepareScanWorker();
+        else prepareParser();
     }
 }
 
