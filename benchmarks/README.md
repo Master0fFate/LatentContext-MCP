@@ -100,3 +100,9 @@ The first five repositories informed development. For example, the [first check 
 This measures how much of the original definition index survives removing filename information. Related languages can produce the same symbols, and the original index can itself miss definitions. The counts do not measure exact language identification, call-graph precision or the handling of arbitrary prose. Files without a built-in filename mapping are outside this comparison. Separate [parser fixtures](../tests/navigation.test.ts) exercise all 19 grammars with custom suffixes, and [stdio tests](../tests/detection.test.ts) cover an extensionless script, a misleading filename, live changes and text fallback.
 
 For timing, put the two pinned checkouts under `LC_LAB` and run `python3 benchmarks/coding/index_timing.py /path/to/old/latentcontext /path/to/new/latentcontext`. It alternates binary order over four trials. The cold measurement includes process launch, initialization, indexing and the first lookup. Each warm measurement averages the next 15 lookups on that same process. A fresh data directory isolates the index cache. OS disk caching and runner load can still affect results.
+
+## Session memory retrieval
+
+Run `bun run benchmark:retrieval` for the default workload of 384 working notes and 128 summaries. Each retrieval has an 8,000-token budget. The benchmark disables embeddings, performs one warm-up and times the next 15 retrievals.
+
+On Debian 13 x64 with an AMD EPYC 9V74 and Bun 1.5.0, the consolidated branch measured **18.70 ms mean** and **41.93 ms p95**. The [original quick-start benchmark](https://github.com/Master0fFate/LatentContext-MCP/blob/28881318a6c716a967cdafacf9064df3a8d87a81/benchmarks/README.md#example-run) used an earlier release and runtime. These are separate runs and timing depends on the host.

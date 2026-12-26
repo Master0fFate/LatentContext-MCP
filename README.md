@@ -80,6 +80,18 @@ Everything runs in-process over stdio. No database server, no native build step,
 
 The server communicates over standard input and output. Launch it through your host. For a terminal-only download check, compare the archive's SHA-256 digest with `SHA256SUMS` on the release page. Binaries do not have a publisher certificate or Apple notarization.
 
+### Try session memory
+
+Use the default profile in a test conversation. Ask your host to call these tools in order. `session_start` archives the previous session and starts a fresh one.
+
+```text
+session_start {}
+memory_store { "memory_type": "event", "content": "The release checklist requires a clean Linux install, a passing smoke test, and a checksum for every published installer." }
+memory_retrieve { "query": "release checklist checksum", "token_budget": 500 }
+```
+
+The retrieval should include the release checklist you just stored. See [Memory](#memory) for the other memory tools.
+
 ### Upgrading from v4.2.0 or v4.1.x
 
 Stop the server and replace the executable. Keep your configuration and database. The symbol index rebuilds once. Local embeddings still require opt-in. The native CPU runtime needs a writable user cache on first use.
@@ -462,6 +474,8 @@ bun install --frozen-lockfile --ignore-scripts
 bun run check
 bun audit
 ```
+
+Run `bun run benchmark:retrieval` to reproduce the [session memory benchmark](benchmarks/README.md#session-memory-retrieval).
 
 `bun run build` creates the executable in `dist/`. `bun run dev` watches the TypeScript source. CI builds each platform natively and runs the isolated server checks before releasing. Set `LC_MODEL` to a local MiniLM directory to enable the optional semantic retrieval check.
 

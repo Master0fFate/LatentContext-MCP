@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
-import { copyFileSync, chmodSync, mkdtempSync, rmSync, writeFileSync, readFileSync } from "node:fs";
+import { copyFileSync, chmodSync, mkdtempSync, writeFileSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { test } from "bun:test";
+import { removeServerDirectory } from "./cleanup.js";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 
@@ -68,11 +69,26 @@ test("isolated executable indexes workers, tracks edits and runs a review over s
             assert.match(result.text, /automobile/);
             assert.equal((await call("memory_status", {})).data.embeddingStatus, "ready");
         }
+
+        // Exercise the documented calls verbatim against the isolated executable.
+        const readme = readFileSync(resolve("README.md"), "utf8");
+        const block = /### Try session memory[\s\S]*?\x60{3}text\r?\n([\s\S]*?)\r?\n\x60{3}/.exec(readme);
+        assert.ok(block, "missing session memory example");
+        const calls = block[1].split(/\r?\n/).map(line => {
+            const space = line.indexOf(" ");
+            return { name: line.slice(0, space), args: JSON.parse(line.slice(space + 1)) };
+        });
+        assert.deepEqual(calls.map(c => c.name), ["session_start", "memory_store", "memory_retrieve"]);
+        const [startSession, store, retrieve] = calls;
+        await call(startSession.name, startSession.args);
+        await call(store.name, store.args);
+        const result = await call(retrieve.name, retrieve.args);
+        assert.ok(result.text.includes(store.args.content), "the README checklist must be retrievable");
     } catch (error) {
         try { console.error(readFileSync(join(dataDir, "server.log"), "utf8").slice(-1800)); } catch {}
         throw error;
     } finally {
         await client.close();
-        rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+        await removeServerDirectory(dir);
     }
 });
