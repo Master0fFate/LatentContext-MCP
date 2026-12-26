@@ -150,9 +150,9 @@ export async function parseInWorkers(
     root: string,
     files: readonly ParseItem[],
     onParsed: (item: ParseItem, parsed: IndexedSource | null) => void,
+    parser: string | null,
     bytes?: SharedArrayBuffer,
 ): Promise<void> {
-    const parser = await parserForIndex();
     const chunks: ParseItem[][] = [];
     // Keep rare grammars on fewer workers. Spread the biggest files across
     // chunks to avoid leaving one worker with a long tail of large inputs.

@@ -281,11 +281,15 @@ export class CodeIndex {
                 this.skipped.set(item.path, entry);
             }
         };
+        const parser = await parserForIndex();
+        // Closing the server may have cancelled the preloader. Don't spin up
+        // new workers or start an inline parse after shutdown.
+        if (this.closed) return;
         if (!reuse && items.length <= INLINE_PARSE_LIMIT) {
-            const results = await parseFiles(this.root, items, await parserForIndex());
+            const results = await parseFiles(this.root, items, parser);
             for (let i = 0; i < items.length; i++) ingest(items[i], results[i]);
         } else {
-            await parseInWorkers(this.root, items, ingest, reuse?.bytes);
+            await parseInWorkers(this.root, items, ingest, parser, reuse?.bytes);
         }
     }
 

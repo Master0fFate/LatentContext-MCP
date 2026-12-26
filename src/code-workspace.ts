@@ -122,7 +122,8 @@ export function watchClientRoots(server: Server): void {
 }
 
 export function closeCodeIndexes(): void {
+    // Let workers release their heaps before serializing the final graphs.
+    shutdownPool();
     for (const index of indexes.values()) index.close();
     indexes.clear();
-    shutdownPool();
 }
