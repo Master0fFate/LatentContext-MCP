@@ -95,6 +95,11 @@ def measure(binary, root, direct, require_native):
         server.close()
 
 
+def target_platform():
+    system = {"Windows": "windows", "Darwin": "macos", "Linux": "linux"}[platform.system()]
+    return system + ("-arm64" if platform.machine().lower() in ("arm64", "aarch64") else "-x64")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", required=True, type=Path)
@@ -108,8 +113,7 @@ def main():
     args = parser.parse_args()
     roots = [(args.root / p).resolve() for p in (args.project or PROJECTS)]
     tracked = {p.name: checkout(p, args.fetch) for p in roots}
-    target = {"Windows": "windows", "Darwin": "macos", "Linux": "linux"}[platform.system()]
-    target += "-arm64" if platform.machine().lower() in ("arm64", "aarch64") else "-x64"
+    target = target_platform()
     output = args.output.open("w", encoding="utf-8", newline="\n") if args.output else sys.stdout
     checks = {}
     count = len(args.binaries)

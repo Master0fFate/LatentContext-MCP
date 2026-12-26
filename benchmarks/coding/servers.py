@@ -11,8 +11,9 @@ BIN = Path(os.environ.get("LC_BINARY", "dist/latentcontext")).resolve()
 
 
 class Server:
-    def __init__(self, tool, root, code_only=True, isolate_temp=False):
-        self.data = tempfile.TemporaryDirectory()
+    def __init__(self, tool, root, code_only=True, isolate_temp=False, data=None):
+        self.owns_data = data is None
+        self.data = data if data is not None else tempfile.TemporaryDirectory()
         temp = self.data.name
         env = dict(
             os.environ,
@@ -81,4 +82,5 @@ class Server:
         except subprocess.TimeoutExpired:
             self.proc.terminate()
             self.proc.wait(timeout=8)
-        self.data.cleanup()
+        if self.owns_data:
+            self.data.cleanup()

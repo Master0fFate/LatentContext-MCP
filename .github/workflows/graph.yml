@@ -2,6 +2,12 @@ name: Graph and cold lookup benchmarks
 
 on:
   workflow_dispatch:
+    inputs:
+      suite:
+        description: Benchmark suite
+        type: choice
+        options: [all, cold, restart]
+        default: all
 
 permissions:
   contents: read
@@ -45,8 +51,11 @@ jobs:
       - name: Fetch and verify published baselines
         env:
           GH_TOKEN: ${{ github.token }}
+          SUITE: ${{ inputs.suite }}
         run: |
-          for version in 4.2.2 4.2.3; do
+          versions=(4.2.2 4.2.3)
+          if [[ "$SUITE" == restart ]]; then versions=(4.2.3); fi
+          for version in "${versions[@]}"; do
             dest="dist/$version"
             file="latentcontext-v$version-$TARGET"
             if [[ "$RUNNER_OS" == Windows ]]; then file+=".zip"; else file+=".tar.gz"; fi
@@ -58,20 +67,37 @@ jobs:
             )
           done
       - name: Rotate builds and verify every graph
+        if: inputs.suite != 'restart'
         run: |
           exe=latentcontext
           if [[ "$RUNNER_OS" == Windows ]]; then exe+=".exe"; fi
           python benchmarks/coding/graph.py --root dist/repos --fetch --require-native \
             --output "dist/$TARGET.jsonl" "dist/4.2.2/$exe" "dist/4.2.3/$exe" "dist/$exe"
       - uses: actions/upload-artifact@v6
-        if: always()
+        if: always() && inputs.suite != 'restart'
         with:
           name: graph-${{ matrix.target }}
           path: dist/${{ matrix.target }}.jsonl
           if-no-files-found: warn
           retention-days: 10
 
+      - name: Verify snapshot restarts and measure Linux CPU time and peak memory
+        if: inputs.suite != 'cold'
+        run: |
+          exe=latentcontext
+          if [[ "$RUNNER_OS" == Windows ]]; then exe+=".exe"; fi
+          python benchmarks/coding/restart.py --root dist/repos --fetch --output "dist/restart-$TARGET.jsonl" \
+            "dist/4.2.3/$exe" "dist/$exe"
+      - uses: actions/upload-artifact@v6
+        if: inputs.suite != 'cold'
+        with:
+          name: graph-restart-${{ matrix.target }}
+          path: dist/restart-${{ matrix.target }}.jsonl
+          if-no-files-found: error
+          retention-days: 10
+
   source:
+    if: inputs.suite != 'restart'
     name: Compare full indexing and function bodies
     runs-on: ubuntu-latest
     timeout-minutes: 45
