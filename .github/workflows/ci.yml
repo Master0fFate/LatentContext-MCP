@@ -1,7 +1,7 @@
 name: CI
 on:
   push:
-    branches: [main, v4.2]
+    branches: [main]
     tags: ['v4.2.*']
   pull_request:
   workflow_dispatch:
@@ -88,7 +88,10 @@ jobs:
           cd downloads
           test "$(ls latentcontext-v* | wc -l)" -eq 3
           sha256sum latentcontext-v* > SHA256SUMS
+          assets=(latentcontext-v* SHA256SUMS)
+          result="../benchmarks/retrieval-${GITHUB_REF_NAME}.jsonl"
+          if [[ -f "$result" ]]; then assets+=("$result"); fi
           gh release create "$GITHUB_REF_NAME" --verify-tag --latest \
             --title "LatentContext MCP ${GITHUB_REF_NAME} · Standalone" \
             --notes-file "../releases/${GITHUB_REF_NAME}.md" \
-            latentcontext-v* SHA256SUMS ../benchmarks/coding/{detection.jsonl,detection-initial.jsonl}
+            "${assets[@]}"

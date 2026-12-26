@@ -64,7 +64,7 @@ Everything runs in-process over stdio. No database server, no native build step,
 
 ## Quick start
 
-1. Download the [latest GitHub release](https://github.com/Master0fFate/LatentContext-MCP/releases/latest) for Windows x64, Linux x64 (glibc), or macOS on Apple Silicon. Choose the archive named `latentcontext-v4.2.1-…` for your platform.
+1. Download the [latest GitHub release](https://github.com/Master0fFate/LatentContext-MCP/releases/latest) for Windows x64, Linux x64 (glibc), or macOS on Apple Silicon. Choose the archive named `latentcontext-v4.2.2-…` for your platform.
 2. Extract `latentcontext` or `latentcontext.exe` to a permanent location. The archive includes the runtime. No separate package manager, Node.js or Bun installation is required.
 3. Set your MCP host's command to the absolute path and restart the host. On Windows, for example, use `C:/Tools/LatentContext/latentcontext.exe`.
 
@@ -92,7 +92,7 @@ memory_retrieve { "query": "release checklist checksum", "token_budget": 500 }
 
 The retrieval should include the release checklist you just stored. See [Memory](#memory) for the other memory tools.
 
-### Upgrading from v4.2.0 or v4.1.x
+### Upgrading from v4.2.x or v4.1.x
 
 Stop the server and replace the executable. Keep your configuration and database. The symbol index rebuilds once. Local embeddings still require opt-in. The native CPU runtime needs a writable user cache on first use.
 

@@ -4,6 +4,12 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [4.2.2] - 2026-12-26
+
+- Consolidate the release, benchmark and quick-start work on `main`. Keep the Bun standalone distribution for Linux, macOS and Windows.
+- Add a session memory walkthrough and exercise its exact tool calls in the packaged server smoke test.
+- Publish the current 512-note retrieval measurement and include checksums in the manual comparison workflow.
+
 ## [4.2.1] - 2026-12-26
 
 - Automatically infer a built-in grammar from source, interpreter lines and editor hints for unfamiliar, absent and misleading extensions. Manual mappings remain optional overrides.
@@ -187,6 +193,7 @@ release. Tool names and schemas from 2.x are unchanged.
 
 - Storage isolation and stdio hardening.
 
+[4.2.2]: https://github.com/Master0fFate/LatentContext-MCP/compare/v4.2.1...v4.2.2
 [4.2.1]: https://github.com/Master0fFate/LatentContext-MCP/compare/v4.2.0...v4.2.1
 [4.2.0]: https://github.com/Master0fFate/LatentContext-MCP/compare/v4.1.1...v4.2.0
 [4.1.1]: https://github.com/Master0fFate/LatentContext-MCP/compare/v4.1.0...v4.1.1

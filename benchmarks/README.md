@@ -105,4 +105,4 @@ For timing, put the two pinned checkouts under `LC_LAB` and run `python3 benchma
 
 Run `bun run benchmark:retrieval` for the default workload of 384 working notes and 128 summaries. Each retrieval has an 8,000-token budget. The benchmark disables embeddings, performs one warm-up and times the next 15 retrievals.
 
-On Debian 13 x64 with an AMD EPYC 9V74 and Bun 1.5.0, the consolidated branch measured **18.70 ms mean** and **41.93 ms p95**. The [original quick-start benchmark](https://github.com/Master0fFate/LatentContext-MCP/blob/28881318a6c716a967cdafacf9064df3a8d87a81/benchmarks/README.md#example-run) used an earlier release and runtime. These are separate runs and timing depends on the host.
+On Debian 13 x64 with an AMD EPYC 9V74 and Bun 1.5.0, the [v4.2.2 run](retrieval-v4.2.2.jsonl) measured **24.80 ms mean** and **52.40 ms p95**. The [original quick-start benchmark](https://github.com/Master0fFate/LatentContext-MCP/blob/28881318a6c716a967cdafacf9064df3a8d87a81/benchmarks/README.md#example-run) used an earlier release and runtime. These are separate runs and timing depends on the host.
