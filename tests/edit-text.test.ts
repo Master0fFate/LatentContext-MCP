@@ -1,4 +1,5 @@
 import { test } from "bun:test";
+import { removeServerDirectory } from "./cleanup.js";
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -75,6 +76,6 @@ test("code-only MCP handles custom grammars, arbitrary text, mixed edit batches 
         assert.ok(!existsSync(join(data,"memory.db")));
     } finally {
         await client.close();
-        rmSync(dir,{recursive:true,force:true,maxRetries:10,retryDelay:200});
+        await removeServerDirectory(dir);
     }
 });

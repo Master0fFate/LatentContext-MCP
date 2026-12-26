@@ -1,4 +1,5 @@
 import { test } from "bun:test";
+import { removeServerDirectory } from "./cleanup.js";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -97,6 +98,6 @@ test("MCP uses the host project with no extension mappings, refreshes after edit
         assert.match(await ask("handle", "edit"), /not found/);
     } finally {
         await client.close();
-        rmSync(dir, {recursive: true, force: true, maxRetries: 10, retryDelay: 200});
+        await removeServerDirectory(dir);
     }
 });
